@@ -4,6 +4,7 @@ import com.sapiens.erp.modules.finance.domain.CashSession;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 public record CashSessionResponse(
@@ -17,6 +18,10 @@ public record CashSessionResponse(
         BigDecimal expectedBalance,
         BigDecimal countedBalance,
         BigDecimal variance,
+        BigDecimal openingBase,
+        BigDecimal openingVariance,
+        Map<String, Integer> openingBreakdown,
+        Map<String, Integer> closingBreakdown,
         String status,
         String notes
 ) {
@@ -32,6 +37,10 @@ public record CashSessionResponse(
                 s.getExpectedBalance(),
                 s.getCountedBalance(),
                 s.getVariance(),
+                s.getOpeningBase(),
+                s.getOpeningVariance(),
+                s.getOpeningBreakdown(),
+                s.getClosingBreakdown(),
                 s.getStatus().name(),
                 s.getNotes()
         );

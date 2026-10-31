@@ -29,6 +29,13 @@ public class CashSessionController {
                 .orElse(ResponseEntity.noContent().build());
     }
 
+    /** Base que el cajero debe contar al abrir (efectivo del último cierre). */
+    @GetMapping("/suggested-base")
+    @PreAuthorize("hasAuthority('CASH_SESSION_OPEN')")
+    public CashBaseResponse getSuggestedBase() {
+        return cashSessionService.getSuggestedBase();
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('CASH_SESSION_OPEN')")

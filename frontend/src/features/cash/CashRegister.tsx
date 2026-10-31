@@ -10,7 +10,8 @@ import { Button } from '../../shared/Button'
 import { accountsPayableApi } from '../procurement/api/accountsPayableApi'
 import type { AccountsPayableDto } from '../procurement/api/accountsPayableApi'
 import { cashSessionApi } from './cashSessionApi'
-import type { CashMovementDto, CashKpisDto, CashSessionDto } from './cashSessionApi'
+import type { CashMovementDto, CashKpisDto, CashSessionDto, DenominationCounts } from './cashSessionApi'
+import { BillCounter, countTotal, nonEmptyCounts } from './BillCounter'
 import { formatCOP } from '../../shared/currency'
 import { toast } from '../../shared/toast'
 
@@ -60,15 +61,48 @@ const inputStyle: React.CSSProperties = {
 
 // ─�� Open Session Modal ────────────────────────────────────────────────────────
 
+function CountToggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, color: 'var(--text-2)' }}>
+      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} style={{ width: 15, height: 15, accentColor: 'var(--accent)', cursor: 'pointer' }} />
+      {label}
+    </label>
+  )
+}
+
+function VarianceRow({ label, amount }: { label: string; amount: number }) {
+  const color = amount === 0 ? 'var(--pos)' : amount > 0 ? 'var(--accent)' : 'var(--neg)'
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderRadius: 8, border: `1px solid ${color}`, background: `color-mix(in srgb, ${color} 8%, transparent)` }}>
+      <span style={{ fontSize: 13, color: 'var(--muted)' }}>{label}</span>
+      <span style={{ fontSize: 15, fontWeight: 700, color }}>
+        {amount >= 0 ? '+' : ''}{formatCOP(amount)}
+      </span>
+    </div>
+  )
+}
+
 function OpenSessionModal({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient()
-  const [opening, setOpening] = useState('300000')
+  const { data: baseInfo, isLoading: loadingBase } = useQuery({
+    queryKey: ['cash-suggested-base'],
+    queryFn: cashSessionApi.getSuggestedBase,
+  })
+  const [countBills, setCountBills] = useState(true)
+  const [counts, setCounts] = useState<DenominationCounts>({})
+  const [manual, setManual] = useState('')
   const [notes, setNotes] = useState('')
+
+  const base = baseInfo?.base ?? 0
+  const opening = countBills ? countTotal(counts) : (parseFloat(manual) || 0)
+  const variance = opening - base
+  const needsNotes = variance !== 0 && !notes.trim()
 
   const mutation = useMutation({
     mutationFn: () => cashSessionApi.open({
-      openingBalance: parseFloat(opening) || 0,
+      openingBalance: opening,
       notes: notes || undefined,
+      denominations: countBills ? nonEmptyCounts(counts) : undefined,
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cash-kpis'] })
@@ -84,25 +118,62 @@ function OpenSessionModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div style={overlay} onClick={onClose}>
-      <div style={modal(400)} onClick={e => e.stopPropagation()}>
+      <div style={modal(440)} onClick={e => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px 12px', borderBottom: '1px solid var(--border)' }}>
-          <div style={{ fontSize: 14.5, fontWeight: 700 }}>Abrir caja</div>
+          <div>
+            <div style={{ fontSize: 14.5, fontWeight: 700 }}>Abrir caja</div>
+            <div style={{ fontSize: 12, color: 'var(--muted)' }}>Cuenta la base antes de empezar el turno</div>
+          </div>
           <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 20, color: 'var(--muted)' }}>×</button>
         </div>
+
         <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={fieldStyle}>
-            <label style={labelStyle}>Saldo inicial (COP)</label>
-            <input type="number" value={opening} onChange={e => setOpening(e.target.value)} style={inputStyle} step={1000} min={0} />
+          {/* Base que el cajero debe encontrar: el efectivo del último cierre */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 8, padding: '10px 14px' }}>
+            <div>
+              <div style={{ fontSize: 13, color: 'var(--muted)' }}>Base a recibir</div>
+              <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+                {loadingBase
+                  ? 'Consultando…'
+                  : baseInfo?.previousSessionNumber
+                    ? `Cierre anterior ${baseInfo.previousSessionNumber} · ${formatDate(baseInfo.previousClosedAt)}`
+                    : 'Sin cierre anterior registrado'}
+              </div>
+            </div>
+            <span style={{ fontSize: 16, fontWeight: 700 }}>{formatCOP(base)}</span>
           </div>
+
+          <CountToggle checked={countBills} onChange={setCountBills} label="Contar billetes y monedas" />
+
+          {countBills ? (
+            <BillCounter counts={counts} onChange={setCounts} />
+          ) : (
+            <div style={fieldStyle}>
+              <label style={labelStyle}>Efectivo recibido (COP)</label>
+              <input type="number" value={manual} onChange={e => setManual(e.target.value)} placeholder="0" style={{ ...inputStyle, fontSize: 16, fontWeight: 700 }} step={1000} min={0} />
+            </div>
+          )}
+
+          <VarianceRow label="Diferencia contra la base" amount={variance} />
+
           <div style={fieldStyle}>
-            <label style={labelStyle}>Notas (opcional)</label>
-            <input type="text" value={notes} onChange={e => setNotes(e.target.value)} placeholder="Observaciones de apertura…" style={inputStyle} />
+            <label style={{ ...labelStyle, color: variance !== 0 ? 'var(--neg)' : 'var(--muted)' }}>
+              {variance !== 0 ? 'Notas de apertura (obligatorio)' : 'Notas (opcional)'}
+            </label>
+            <textarea
+              value={notes}
+              onChange={e => setNotes(e.target.value)}
+              placeholder={variance !== 0 ? 'Explica por qué la base no cuadra…' : 'Observaciones de apertura…'}
+              rows={2}
+              style={{ ...inputStyle, resize: 'vertical', borderColor: needsNotes ? 'var(--neg)' : 'var(--border)' }}
+            />
           </div>
         </div>
+
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', padding: '12px 20px', borderTop: '1px solid var(--border)' }}>
           <GhostBtn onClick={onClose}>Cancelar</GhostBtn>
-          <PrimaryBtn onClick={() => mutation.mutate()} disabled={mutation.isPending}>
-            {mutation.isPending ? 'Abriendo���' : 'Abrir caja'}
+          <PrimaryBtn onClick={() => mutation.mutate()} disabled={mutation.isPending || loadingBase || needsNotes}>
+            {mutation.isPending ? 'Abriendo…' : `Abrir con ${formatCOP(opening)}`}
           </PrimaryBtn>
         </div>
       </div>
@@ -114,24 +185,27 @@ function OpenSessionModal({ onClose }: { onClose: () => void }) {
 
 function CloseSessionModal({ session, onClose }: { session: CashKpisDto; onClose: () => void }) {
   const queryClient = useQueryClient()
+  const [countBills, setCountBills] = useState(false)
+  const [counts, setCounts] = useState<DenominationCounts>({})
   const [counted, setCounted] = useState(String(Math.round(session.expectedBalance)))
   const [notes, setNotes] = useState('')
   const [confirmed, setConfirmed] = useState(false)
 
-  const countedNum = parseFloat(counted) || 0
+  const countedNum = countBills ? countTotal(counts) : (parseFloat(counted) || 0)
   const variance = countedNum - session.expectedBalance
-  const varianceColor = variance === 0 ? 'var(--pos)' : variance > 0 ? 'var(--accent)' : 'var(--neg)'
   const needsNotes = variance !== 0 && !notes.trim()
 
   const mutation = useMutation({
     mutationFn: () => cashSessionApi.close(session.sessionId, {
       countedBalance: countedNum,
       notes: notes || undefined,
+      denominations: countBills ? nonEmptyCounts(counts) : undefined,
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cash-kpis'] })
       queryClient.invalidateQueries({ queryKey: ['cash-history'] })
       queryClient.invalidateQueries({ queryKey: ['cash-movements', session.sessionId] })
+      queryClient.invalidateQueries({ queryKey: ['cash-suggested-base'] })
       toast('Caja cerrada', 'success')
       onClose()
     },
@@ -170,17 +244,24 @@ function CloseSessionModal({ session, onClose }: { session: CashKpisDto; onClose
             <span style={{ fontSize: 13, color: 'var(--muted)' }}>Saldo esperado</span>
             <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>{formatCOP(session.expectedBalance)}</span>
           </div>
-          <div style={fieldStyle}>
-            <label style={labelStyle}>Efectivo contado (COP)</label>
-            <input type="number" value={counted} onChange={e => { setCounted(e.target.value); setConfirmed(false) }} style={{ ...inputStyle, fontSize: 16, fontWeight: 700 }} step={1000} min={0} />
-          </div>
-          {/* Live variance */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderRadius: 8, border: `1px solid ${varianceColor}`, background: `color-mix(in srgb, ${varianceColor} 8%, transparent)` }}>
-            <span style={{ fontSize: 13, color: 'var(--muted)' }}>Diferencia</span>
-            <span style={{ fontSize: 15, fontWeight: 700, color: varianceColor }}>
-              {variance >= 0 ? '+' : ''}{formatCOP(variance)}
-            </span>
-          </div>
+
+          <CountToggle
+            checked={countBills}
+            onChange={v => { setCountBills(v); setConfirmed(false) }}
+            label="Contar billetes y monedas"
+          />
+
+          {countBills ? (
+            <BillCounter counts={counts} onChange={c => { setCounts(c); setConfirmed(false) }} />
+          ) : (
+            <div style={fieldStyle}>
+              <label style={labelStyle}>Efectivo contado (COP)</label>
+              <input type="number" value={counted} onChange={e => { setCounted(e.target.value); setConfirmed(false) }} style={{ ...inputStyle, fontSize: 16, fontWeight: 700 }} step={1000} min={0} />
+            </div>
+          )}
+
+          <VarianceRow label="Diferencia" amount={variance} />
+
           {variance !== 0 && (
             <div style={fieldStyle}>
               <label style={{ ...labelStyle, color: 'var(--neg)' }}>Notas del arqueo (obligatorio)</label>

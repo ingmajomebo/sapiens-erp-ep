@@ -14,6 +14,9 @@ public interface CashSessionRepository extends JpaRepository<CashSession, UUID> 
 
     boolean existsByStatusAndDeletedAtIsNull(CashSessionStatus status);
 
+    /** Última sesión cerrada: su efectivo contado es la base de la siguiente apertura. */
+    Optional<CashSession> findFirstByStatusAndDeletedAtIsNullOrderByClosedAtDesc(CashSessionStatus status);
+
     @Query("SELECT COALESCE(MAX(CAST(SUBSTRING(s.sessionNumber, 9) AS int)), 0) FROM CashSession s WHERE s.deletedAt IS NULL")
     int findMaxSessionSequence();
 

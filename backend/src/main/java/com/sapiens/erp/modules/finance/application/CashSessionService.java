@@ -18,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.Year;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -68,6 +69,56 @@ public class CashSessionService {
         );
     }
 
+    // ── Conteo de billetes y base de apertura ────────────────────────────────
+
+    private static String plain(BigDecimal value) {
+        return value.stripTrailingZeros().toPlainString();
+    }
+
+    /** Suma de (denominación × cantidad); null cuando no se envió conteo. */
+    private BigDecimal countedTotal(Map<String, Integer> denominations) {
+        if (denominations == null || denominations.isEmpty()) return null;
+        BigDecimal total = BigDecimal.ZERO;
+        for (Map.Entry<String, Integer> entry : denominations.entrySet()) {
+            BigDecimal denomination;
+            try {
+                denomination = new BigDecimal(entry.getKey().trim());
+            } catch (NumberFormatException ex) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                        "Denominación inválida en el conteo: " + entry.getKey());
+            }
+            int quantity = entry.getValue() != null ? entry.getValue() : 0;
+            if (denomination.signum() <= 0 || quantity < 0) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                        "Denominación o cantidad inválida en el conteo: " + entry.getKey());
+            }
+            total = total.add(denomination.multiply(BigDecimal.valueOf(quantity)));
+        }
+        return total;
+    }
+
+    /** El detalle contado y el monto declarado tienen que ser el mismo dinero. */
+    private void requireMatchingCount(Map<String, Integer> denominations, BigDecimal declared, String what) {
+        BigDecimal counted = countedTotal(denominations);
+        if (counted != null && counted.compareTo(declared) != 0) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "El conteo de billetes suma " + plain(counted) + " y no coincide con " + what +
+                    " (" + plain(declared) + ")");
+        }
+    }
+
+    /** Base de la próxima apertura: el efectivo contado en el último cierre. */
+    @Transactional(readOnly = true)
+    public CashBaseResponse getSuggestedBase() {
+        return cashSessionRepository
+                .findFirstByStatusAndDeletedAtIsNullOrderByClosedAtDesc(CashSessionStatus.CLOSED)
+                .map(previous -> new CashBaseResponse(
+                        previous.getCountedBalance() != null ? previous.getCountedBalance() : BigDecimal.ZERO,
+                        previous.getSessionNumber(),
+                        previous.getClosedAt()))
+                .orElseGet(() -> new CashBaseResponse(BigDecimal.ZERO, null, null));
+    }
+
     // ── Open ──────────────────────────────────────────────────────────────────
 
     @Transactional
@@ -79,7 +130,20 @@ public class CashSessionService {
 
         User user = resolveCurrentUser();
         BigDecimal opening = req.openingBalance() != null ? req.openingBalance() : BigDecimal.ZERO;
-        CashSession session = CashSession.open(user, opening, req.notes(), generateSessionNumber());
+        requireMatchingCount(req.denominations(), opening, "el efectivo de apertura");
+
+        // El cajero cuenta la base (lo que quedó en el último cierre) y firma
+        // cualquier diferencia: así se sabe con cuánto dinero arrancó de verdad.
+        CashBaseResponse base = getSuggestedBase();
+        BigDecimal openingVariance = opening.subtract(base.base());
+        if (openingVariance.compareTo(BigDecimal.ZERO) != 0 && (req.notes() == null || req.notes().isBlank())) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Las notas son obligatorias cuando el conteo de apertura no coincide con la base de " +
+                    plain(base.base()) + " (diferencia: " + plain(openingVariance) + ")");
+        }
+
+        CashSession session = CashSession.open(user, opening, base.base(), openingVariance,
+                req.denominations(), req.notes(), generateSessionNumber());
         cashSessionRepository.save(session);
 
         // OPENING movement — so the initial amount appears in the audit log
@@ -117,8 +181,10 @@ public class CashSessionService {
                     variance.stripTrailingZeros().toPlainString() + ")");
         }
 
+        requireMatchingCount(req.denominations(), req.countedBalance(), "el efectivo contado");
+
         User user = resolveCurrentUser();
-        session.close(user, expected, req.countedBalance(), req.notes());
+        session.close(user, expected, req.countedBalance(), req.denominations(), req.notes());
         cashSessionRepository.save(session);
 
         // Register variance in Finance if non-zero and a CASH account exists

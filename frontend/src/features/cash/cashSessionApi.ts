@@ -19,6 +19,16 @@ export interface CashKpisDto {
   pmTransfer: number
 }
 
+/** Conteo de efectivo: {denominación: cantidad}, ej. { "50000": 4, "1000": 12 }. */
+export type DenominationCounts = Record<string, number>
+
+export interface CashBaseDto {
+  /** Efectivo contado en el último cierre — lo que el cajero debe encontrar. */
+  base: number
+  previousSessionNumber: string | null
+  previousClosedAt: string | null
+}
+
 export interface CashSessionDto {
   id: string
   sessionNumber: string
@@ -30,6 +40,10 @@ export interface CashSessionDto {
   expectedBalance: number | null
   countedBalance: number | null
   variance: number | null
+  openingBase: number | null
+  openingVariance: number | null
+  openingBreakdown: DenominationCounts | null
+  closingBreakdown: DenominationCounts | null
   status: 'OPEN' | 'CLOSED'
   notes: string | null
 }
@@ -67,10 +81,13 @@ export const cashSessionApi = {
       throw err
     }),
 
-  open: (req: { openingBalance?: number; notes?: string }): Promise<CashSessionDto> =>
+  getSuggestedBase: (): Promise<CashBaseDto> =>
+    client.get<CashBaseDto>('/cash-sessions/suggested-base').then(r => r.data),
+
+  open: (req: { openingBalance?: number; notes?: string; denominations?: DenominationCounts }): Promise<CashSessionDto> =>
     client.post<CashSessionDto>('/cash-sessions', req).then(r => r.data),
 
-  close: (id: string, req: { countedBalance: number; notes?: string }): Promise<CashSessionDto> =>
+  close: (id: string, req: { countedBalance: number; notes?: string; denominations?: DenominationCounts }): Promise<CashSessionDto> =>
     client.post<CashSessionDto>(`/cash-sessions/${id}/close`, req).then(r => r.data),
 
   createMovement: (id: string, req: CashMovementRequest): Promise<CashMovementDto> =>
