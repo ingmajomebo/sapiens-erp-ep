@@ -32,4 +32,15 @@ public class StorefrontAttributeDefinition {
 
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder = 100;
+
+    /**
+     * Dónde se muestra este atributo.
+     *
+     * <p>FILTRO en el panel lateral de la categoría; FICHA en la tabla de datos
+     * del producto. Por defecto FILTRO, que es como se comportaban todos antes
+     * de que existiera la ficha.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "group_key", nullable = false, length = 20)
+    private AttributeGroup groupKey = AttributeGroup.FILTRO;
 }

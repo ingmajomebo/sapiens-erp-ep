@@ -81,6 +81,10 @@ public class StorefrontProduct extends AuditableEntity {
     @Column(columnDefinition = "TEXT")
     private String conservation;
 
+    /** Métodos de cocción y punto de cocción. Prosa, no un dato de tabla. */
+    @Column(columnDefinition = "TEXT")
+    private String preparation;
+
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder = 100;
 

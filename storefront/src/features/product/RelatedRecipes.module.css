@@ -1,0 +1,51 @@
+.section { margin-top: 56px; }
+
+.title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  margin-bottom: 20px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 20px;
+}
+
+.card {
+  display: block;
+  border: 1px solid color-mix(in srgb, var(--hairline-on-cream) 55%, transparent);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--white);
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 260ms cubic-bezier(0.2, 0, 0, 1),
+              transform 260ms cubic-bezier(0.2, 0, 0, 1);
+}
+.card:hover { box-shadow: var(--shadow-card-hover); transform: translateY(-3px); }
+.card:focus-visible { outline: 2px solid var(--pacific-sunset); outline-offset: 2px; }
+
+.image {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  display: block;
+  background: var(--product-bg);
+}
+
+.body { padding: 16px 18px 18px; }
+
+.time {
+  font-size: 11px;
+  letter-spacing: var(--tr-eyebrow);
+  text-transform: uppercase;
+  color: var(--text-on-cream-soft);
+}
+
+.name { margin-top: 5px; font-size: 17px; font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  .card { transition: none; }
+  .card:hover { transform: none; }
+}

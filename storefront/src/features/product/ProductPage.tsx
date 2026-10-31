@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { SpeciesSheet } from './SpeciesSheet'
+import { RelatedRecipes } from './RelatedRecipes'
 import { ProductGallery } from './ProductGallery'
 import { useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -62,6 +64,10 @@ export function ProductPage() {
 
   const panels = [
     { id: 'conservacion', title: 'Conservación y descongelado', body: product.conservation },
+    // Guardar y cocinar son dos preguntas distintas y van en dos acordeones:
+    // metidas en uno solo, quien busca el punto de cocción tiene que leerse
+    // antes todo lo del congelador.
+    { id: 'preparacion', title: 'Cómo prepararlo', body: product.preparation },
     {
       id: 'envios', title: 'Envíos y cobertura',
       body: 'Despachamos a toda Colombia en nevera sellada con cadena de frío. En Medellín entregamos el mismo día si pides antes de las 2:00 p.m.; al resto del país, entre 24 y 72 horas.',
@@ -205,6 +211,8 @@ export function ProductPage() {
             </div>
           </div>
         </div>
+        <SpeciesSheet rows={product.spec ?? []} />
+        <RelatedRecipes productSlug={product.slug} productName={product.name} />
       </Container>
     </>
   )

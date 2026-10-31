@@ -37,6 +37,10 @@ export interface Product {
   description: string
   /** Texto del acordeón de la ficha de producto. */
   conservation: string
+  /** Cómo cocinarlo. Acompaña a `conservation`, que dice cómo guardarlo. */
+  preparation: string | null
+  /** Ficha de la especie. Vacía cuando nadie cargó los datos. */
+  spec: SpecRow[]
   imageUrl: string
   imageAlt: string
   /**
@@ -49,6 +53,13 @@ export interface Product {
   available: boolean
   /** Orden de aparición en la tienda; los 4 primeros van a destacados. */
   webSortOrder: number
+}
+
+/** Una fila de la ficha de especie: "Nombre científico" → "Lutjanus peru". */
+export interface SpecRow {
+  key: string
+  label: string
+  values: string[]
 }
 
 /** Una fotografía de la galería, ya resuelta a una URL pedible. */

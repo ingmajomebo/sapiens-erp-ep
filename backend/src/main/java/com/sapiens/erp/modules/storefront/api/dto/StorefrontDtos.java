@@ -39,6 +39,14 @@ public final class StorefrontDtos {
             String origin,
             String description,
             String conservation,
+            /** Cómo cocinarlo. Acompaña a `conservation`, que dice cómo guardarlo. */
+            String preparation,
+            /**
+             * Ficha de la especie: los datos que explican QUÉ es el producto.
+             * Vacía cuando nadie los ha cargado, y entonces la tienda no pinta
+             * la sección en vez de mostrar una tabla con huecos.
+             */
+            List<SpecRow> spec,
             String imageUrl,
             String imageAlt,
             /**
@@ -52,6 +60,14 @@ public final class StorefrontDtos {
             boolean available,
             int webSortOrder
     ) {}
+
+    /**
+     * Una fila de la ficha de especie.
+     *
+     * @param label  cómo se llama el dato, ya traducido ("Nombre científico")
+     * @param values uno o varios valores; varios se muestran separados por coma
+     */
+    public record SpecRow(String key, String label, List<String> values) {}
 
     /** Una foto de la galería, ya resuelta a una URL que el navegador puede pedir. */
     public record GalleryImageResponse(

@@ -1,0 +1,47 @@
+.section { margin-top: 56px; }
+
+.title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  margin-bottom: 20px;
+}
+
+.list {
+  display: grid;
+  /* Dos columnas en escritorio: una ficha de doce filas en una sola columna
+     obliga a desplazarse para leer algo que cabe de un vistazo. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 44px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(130px, 38%) 1fr;
+  gap: 16px;
+  align-items: baseline;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--hairline-on-cream);
+}
+
+.label {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: var(--tr-eyebrow);
+  text-transform: uppercase;
+  color: var(--text-on-cream-soft);
+}
+
+.value {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text-on-cream);
+}
+
+@media (max-width: 760px) {
+  .list { grid-template-columns: 1fr; column-gap: 0; }
+  /* En un teléfono la etiqueta encima del valor aprovecha mejor el ancho que
+     dos columnas estrechas que parten las palabras. */
+  .row { grid-template-columns: 1fr; gap: 3px; padding: 12px 0; }
+}

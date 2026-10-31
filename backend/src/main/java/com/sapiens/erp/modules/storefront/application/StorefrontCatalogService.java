@@ -6,7 +6,12 @@ import com.sapiens.erp.modules.catalog.application.ProductGalleryService;
 import com.sapiens.erp.modules.catalog.domain.Product;
 import com.sapiens.erp.modules.inventory.domain.InventoryMovementRepository;
 import com.sapiens.erp.modules.storefront.api.dto.StorefrontDtos.*;
+import com.sapiens.erp.modules.storefront.domain.AttributeGroup;
+import com.sapiens.erp.modules.storefront.domain.StorefrontAttributeDefinition;
+import com.sapiens.erp.modules.storefront.domain.StorefrontAttributeDefinitionRepository;
 import com.sapiens.erp.modules.storefront.domain.StorefrontProduct;
+import com.sapiens.erp.modules.storefront.domain.StorefrontProductAttribute;
+import com.sapiens.erp.modules.storefront.domain.StorefrontProductAttributeRepository;
 import com.sapiens.erp.modules.sales.domain.SalesInvoiceRepository;
 import com.sapiens.erp.modules.storefront.domain.StorefrontProductRepository;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +37,8 @@ public class StorefrontCatalogService {
     private final InventoryMovementRepository movementRepository;
     private final ProductGalleryService galleryService;
     private final SalesInvoiceRepository invoiceRepository;
+    private final StorefrontAttributeDefinitionRepository definitionRepository;
+    private final StorefrontProductAttributeRepository attributeRepository;
 
     @Transactional(readOnly = true)
     public CatalogResponse getCatalog() {
@@ -168,6 +175,8 @@ public class StorefrontCatalogService {
                 head.getOrigin(),
                 head.getDescription(),
                 head.getConservation(),
+                head.getPreparation(),
+                specOf(ordered),
                 headProduct.getImageUrl(),
                 head.getGroupName(),
                 galleryOf(ordered),
@@ -175,6 +184,43 @@ public class StorefrontCatalogService {
                 anyAvailable,
                 head.getSortOrder()
         );
+    }
+
+    /**
+     * La ficha de especie del grupo.
+     *
+     * <p>Toma los atributos marcados como FICHA, los ordena por el orden de su
+     * definición y agrupa los valores repetidos bajo una sola fila: un pescado
+     * puede tener varios "otros nombres" y son una línea, no tres.
+     *
+     * <p>Se leen de TODAS las presentaciones del grupo porque la especie es la
+     * misma: da igual si el dato se cargó sobre el filete o sobre el entero.
+     */
+    private List<SpecRow> specOf(List<StorefrontProduct> ordered) {
+        Map<String, StorefrontAttributeDefinition> deFicha = definitionRepository
+                .findAllByOrderBySortOrderAscLabelAsc().stream()
+                .filter(d -> d.getGroupKey() == AttributeGroup.FICHA)
+                .collect(Collectors.toMap(StorefrontAttributeDefinition::getAttributeKey,
+                        d -> d, (a, b) -> a, LinkedHashMap::new));
+        if (deFicha.isEmpty()) return List.of();
+
+        List<UUID> productIds = ordered.stream().map(sp -> sp.getProduct().getId()).toList();
+        Map<String, List<String>> valores = new LinkedHashMap<>();
+        for (StorefrontProductAttribute a : attributeRepository.findAllByProductIdIn(productIds)) {
+            if (!deFicha.containsKey(a.getAttributeKey())) continue;
+            List<String> lista = valores.computeIfAbsent(a.getAttributeKey(), k -> new ArrayList<>());
+            // Dos presentaciones pueden traer el mismo dato; repetirlo en la
+            // ficha se vería como un error de carga.
+            if (!lista.contains(a.getAttributeValue())) lista.add(a.getAttributeValue());
+        }
+
+        // Se recorren las DEFINICIONES y no los valores, para que el orden de
+        // la ficha lo decida quien la configuró y no el azar de la consulta.
+        return deFicha.values().stream()
+                .filter(d -> valores.containsKey(d.getAttributeKey()))
+                .map(d -> new SpecRow(d.getAttributeKey(), d.getLabel(),
+                        valores.get(d.getAttributeKey())))
+                .toList();
     }
 
     /**
