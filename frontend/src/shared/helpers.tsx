@@ -105,7 +105,7 @@ export function CardHeader({ title, action }: { title: string; action?: React.Re
 
 // KPI card
 export function KpiCard({
-  label, value, sub, trend, trendPositive, color,
+  label, value, sub, trend, trendPositive, color, compact = false,
 }: {
   label: string
   value: string
@@ -114,11 +114,28 @@ export function KpiCard({
   trendPositive?: boolean
   /** Color del valor. Usar tokens del tema (var(--accent), var(--warn)…) */
   color?: string
+  /**
+   * Versión angosta, para dos tarjetas lado a lado en un teléfono.
+   *
+   * A 24 px, «$ 2.460.500» no cabe en media pantalla de 390 px y parte
+   * después del signo de peso. Baja la cifra a 19 px y evita el corte: una
+   * cifra de dinero partida en dos renglones se lee mal y se confunde.
+   */
+  compact?: boolean
 }) {
   return (
-    <Card style={{ padding: '18px 20px', animation: 'fadeUp 0.3s ease' }}>
-      <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--muted)', marginBottom: 8 }}>{label}</div>
-      <div style={{ fontSize: 24, fontWeight: 700, color: color ?? 'var(--text)', letterSpacing: '-0.5px', fontVariantNumeric: 'tabular-nums' }}>{value}</div>
+    <Card style={{ padding: compact ? '14px 15px' : '18px 20px', animation: 'fadeUp 0.3s ease' }}>
+      <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--muted)', marginBottom: compact ? 6 : 8 }}>{label}</div>
+      <div style={{
+        fontSize: compact ? 19 : 24,
+        fontWeight: 700,
+        color: color ?? 'var(--text)',
+        letterSpacing: '-0.5px',
+        fontVariantNumeric: 'tabular-nums',
+        whiteSpace: compact ? 'nowrap' : undefined,
+        overflow: compact ? 'hidden' : undefined,
+        textOverflow: compact ? 'ellipsis' : undefined,
+      }}>{value}</div>
       {(trend || sub) && (
         <div style={{ marginTop: 6, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
           {trend && (

@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { expensesApi, type ExpenseDto, type ExpenseCategory, type ExpenseRequestDto } from './api/expensesApi'
+import { expensesApi, EXPENSE_CATEGORY_LABELS, type ExpenseDto, type ExpenseCategory, type ExpenseRequestDto } from './api/expensesApi'
 import { cashBanksApi, type FinancialAccountDto } from './api/cashBanksApi'
 import {
   Card, CardHeader, KpiCard, GhostBtn, PrimaryBtn, Select, PaginationFooter,
@@ -11,19 +11,8 @@ import { toast } from '../../shared/toast'
 
 // ── Constantes ───────────────────────────────────────────────────────────────
 
-const CATEGORY_LABELS: Record<ExpenseCategory, string> = {
-  SUPPLIES:    'Insumos',
-  UTILITIES:   'Servicios básicos',
-  SALARIES:    'Sueldos',
-  RENT:        'Alquiler',
-  MAINTENANCE: 'Mantenimiento',
-  TRANSPORT:   'Transporte',
-  CLEANING:    'Limpieza',
-  TAXES:       'Impuestos',
-  INSURANCE:   'Seguros',
-  PACKAGING:   'Embalaje',
-  OTHER:       'Otros',
-}
+// Los nombres de categoría viven en api/expensesApi.ts: los comparte la pantalla móvil.
+const CATEGORY_LABELS = EXPENSE_CATEGORY_LABELS
 
 const CATEGORY_COLORS: Record<ExpenseCategory, string> = {
   SUPPLIES:    '#6366f1',

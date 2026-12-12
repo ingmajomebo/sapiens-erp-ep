@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useAppStore } from './store/useAppStore'
 import { useAuthStore } from './store/useAuthStore'
 import type { BrandColors } from './store/useAppStore'
@@ -23,6 +23,8 @@ import { ProjectPage } from './features/project/ProjectPage'
 import { Settings } from './features/settings/Settings'
 import { ToastContainer } from './shared/ToastContainer'
 import { LoginPage } from './features/auth/LoginPage'
+import { useIsMobile } from './mobile/useIsMobile'
+import { MobileShell } from './mobile/MobileShell'
 
 const COLOR_VAR_MAP: Record<keyof BrandColors, string> = {
   accent: '--accent',
@@ -58,6 +60,11 @@ function PageContent() {
 function App() {
   const { theme, brandColors } = useAppStore()
   const { accessToken } = useAuthStore()
+  const isMobile = useIsMobile()
+  // Escape para tabletas y para quien necesite una pantalla que el shell móvil
+  // no cubre. No se persiste: al recargar vuelve a la versión que corresponde
+  // al tamaño real, que es lo que casi siempre se quiere.
+  const [forzarEscritorio, setForzarEscritorio] = useState(false)
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
@@ -91,6 +98,17 @@ function App() {
 
   if (!accessToken) {
     return <LoginPage />
+  }
+
+  // En pantalla angosta el shell de escritorio no cabe: sidebar fijo de 248 px
+  // más tablas de ocho a doce columnas. Se cambia de shell, no de estilos.
+  if (isMobile && !forzarEscritorio) {
+    return (
+      <div data-theme={theme}>
+        <MobileShell onUseDesktop={() => setForzarEscritorio(true)} />
+        <ToastContainer />
+      </div>
+    )
   }
 
   return (

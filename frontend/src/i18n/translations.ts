@@ -332,6 +332,24 @@ const en = {
   login_password: 'Password',
   login_btn: 'Sign in',
   login_invalid: 'Invalid email or password',
+  // ── Shell móvil ───────────────────────────────────────────────────────────
+  m_tab_today: 'Today',
+  m_tab_stock: 'Stock',
+  m_tab_collect: 'Collect',
+  m_tab_money: 'Cash',
+  m_pg_today: 'Today',
+  m_pg_stock: 'Stock and prices',
+  m_pg_collect: 'Collections',
+  m_pg_money: 'Cash and expenses',
+  m_sub_today: 'Sales, cash and what is owed to you',
+  m_sub_stock: 'Search a product and see stock and price',
+  m_sub_collect: 'Who owes, and record a payment',
+  m_sub_money: "Today's cash register and expenses",
+  m_menu: 'Menu',
+  m_logout: 'Sign out',
+  m_dark_mode: 'Dark mode',
+  m_light_mode: 'Light mode',
+  m_desktop_version: 'Desktop version',
 }
 
 const es: typeof en = {
@@ -666,6 +684,24 @@ const es: typeof en = {
   login_password: 'Contraseña',
   login_btn: 'Ingresar',
   login_invalid: 'Correo o contraseña incorrectos',
+  // ── Shell móvil ───────────────────────────────────────────────────────────
+  m_tab_today: 'Hoy',
+  m_tab_stock: 'Inventario',
+  m_tab_collect: 'Cobros',
+  m_tab_money: 'Caja',
+  m_pg_today: 'Hoy',
+  m_pg_stock: 'Inventario y precios',
+  m_pg_collect: 'Cobros',
+  m_pg_money: 'Caja y gastos',
+  m_sub_today: 'Ventas, caja y lo que te deben',
+  m_sub_stock: 'Busca un producto y mira existencia y precio',
+  m_sub_collect: 'Quién debe, y registrar un abono',
+  m_sub_money: 'La caja del día y los gastos',
+  m_menu: 'Menú',
+  m_logout: 'Cerrar sesión',
+  m_dark_mode: 'Modo oscuro',
+  m_light_mode: 'Modo claro',
+  m_desktop_version: 'Versión de escritorio',
 }
 
 const pt: typeof en = {
@@ -1000,6 +1036,24 @@ const pt: typeof en = {
   login_password: 'Senha',
   login_btn: 'Entrar',
   login_invalid: 'E-mail ou senha inválidos',
+  // ── Shell móvil ───────────────────────────────────────────────────────────
+  m_tab_today: 'Hoje',
+  m_tab_stock: 'Estoque',
+  m_tab_collect: 'Cobranças',
+  m_tab_money: 'Caixa',
+  m_pg_today: 'Hoje',
+  m_pg_stock: 'Estoque e preços',
+  m_pg_collect: 'Cobranças',
+  m_pg_money: 'Caixa e despesas',
+  m_sub_today: 'Vendas, caixa e o que te devem',
+  m_sub_stock: 'Busque um produto e veja estoque e preço',
+  m_sub_collect: 'Quem deve, e registrar um pagamento',
+  m_sub_money: 'O caixa do dia e as despesas',
+  m_menu: 'Menu',
+  m_logout: 'Sair',
+  m_dark_mode: 'Modo escuro',
+  m_light_mode: 'Modo claro',
+  m_desktop_version: 'Versão desktop',
 }
 
 export const translations = { en, es, pt }

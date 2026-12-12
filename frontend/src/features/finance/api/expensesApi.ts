@@ -6,6 +6,27 @@ export type ExpenseCategory =
 
 export type ExpenseStatus = 'REGISTERED' | 'RECONCILED'
 
+/**
+ * Nombre de cada categoría en español.
+ *
+ * Vive junto al tipo y no dentro de una pantalla porque lo usan la de
+ * escritorio y la móvil: tenerlo duplicado hace que un día una diga
+ * «Servicios básicos» y la otra «Servicios».
+ */
+export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
+  SUPPLIES:    'Insumos',
+  UTILITIES:   'Servicios básicos',
+  SALARIES:    'Sueldos',
+  RENT:        'Alquiler',
+  MAINTENANCE: 'Mantenimiento',
+  TRANSPORT:   'Transporte',
+  CLEANING:    'Limpieza',
+  TAXES:       'Impuestos',
+  INSURANCE:   'Seguros',
+  PACKAGING:   'Embalaje',
+  OTHER:       'Otros',
+}
+
 export interface ExpenseDto {
   id: string
   category: ExpenseCategory
