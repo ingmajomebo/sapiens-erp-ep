@@ -2,6 +2,8 @@ import React, { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { accountsPayableApi, type AccountsPayableDto, type SupplierPaymentDto } from '../procurement/api/accountsPayableApi'
 import { cashBanksApi, type FinancialAccountDto } from './api/cashBanksApi'
+import { supplierApi } from '../procurement/api/supplierApi'
+import { mensajeDeError } from '../../api/mensajeDeError'
 import {
   Card, CardHeader, KpiCard, StatusChip, GhostBtn, PrimaryBtn,
   FilterSelect, Select, PaginationFooter, tableStyle, thStyle, tdStyle,
@@ -152,7 +154,7 @@ function APModal({ ap, mode: initMode, onClose }: {
         <div style={modal} onClick={e => e.stopPropagation()}>
           <ModalHeader
             title={ap.invoiceNumber ?? 'Factura'}
-            sub={`${ap.supplierName} · ${ap.orderNumber}`}
+            sub={`${ap.supplierName} · ${ap.orderNumber ?? 'Deuda directa'}`}
           />
           <APInfoCards />
           <div style={{ padding: '18px 22px', overflowY: 'auto', flex: 1 }}>
@@ -160,7 +162,7 @@ function APModal({ ap, mode: initMode, onClose }: {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 18 }}>
               {[
                 { label: 'Proveedor',         value: ap.supplierName },
-                { label: 'Orden de compra',    value: ap.orderNumber },
+                { label: 'Orden de compra',    value: ap.orderNumber ?? 'Sin orden — deuda registrada a mano' },
                 { label: 'Fecha vencimiento',  value: ap.dueDate ? new Date(ap.dueDate).toLocaleDateString('es-CO') : '—' },
                 { label: 'Estado',             value: <StatusChip status={AP_STATUS_COLOR[ap.status]} label={AP_STATUS_LABEL[ap.status] ?? ap.status} /> },
               ].map(({ label, value }) => (
@@ -322,6 +324,114 @@ function APModal({ ap, mode: initMode, onClose }: {
   )
 }
 
+/**
+ * Abre una deuda a un proveedor sin orden de compra.
+ *
+ * Es el caso de los saldos que ya se arrastran cuando el sistema entra en
+ * operación, y el de lo que se acuerda de palabra. No pide productos ni
+ * cantidades: es un valor que se debe. Los abonos después funcionan igual
+ * que en cualquier otra factura.
+ */
+function NuevaDeudaModal({ onClose }: { onClose: () => void }) {
+  const qc = useQueryClient()
+  const [supplierId, setSupplierId] = useState('')
+  const [amount, setAmount]         = useState('')
+  const [dueDate, setDueDate]       = useState('')
+  const [concept, setConcept]       = useState('')
+
+  const { data: suppliers = [] } = useQuery({
+    queryKey: ['suppliers'],
+    queryFn: supplierApi.listAll,
+  })
+
+  const activos = suppliers.filter(sp => sp.active)
+  const monto   = parseFloat(amount.replace(',', '.'))
+  const valido  = supplierId !== '' && monto > 0 && concept.trim() !== ''
+
+  const crear = useMutation({
+    mutationFn: () => accountsPayableApi.createManual({
+      supplierId,
+      amount: monto,
+      dueDate: dueDate !== '' ? dueDate : null,
+      concept: concept.trim(),
+    }),
+    onSuccess: async deuda => {
+      await qc.invalidateQueries({ queryKey: ['accounts-payable'] })
+      toast(`Deuda ${deuda.invoiceNumber} registrada`, 'success')
+      onClose()
+    },
+    onError: (e: unknown) => toast(mensajeDeError(e, 'No se pudo registrar la deuda'), 'error'),
+  })
+
+  return (
+    <div style={overlay} onClick={onClose}>
+      <div style={{ ...modal, maxWidth: 480 }} onClick={e => e.stopPropagation()}>
+        <div style={{ padding: '18px 22px 14px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', marginBottom: 2 }}>Registrar deuda a proveedor</div>
+            <div style={{ fontSize: 12, color: 'var(--muted)' }}>Sin orden de compra ni productos</div>
+          </div>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 20, color: 'var(--muted)', lineHeight: 1, marginTop: 2 }}>×</button>
+        </div>
+
+        <div style={{ padding: '18px 22px', overflowY: 'auto', minHeight: 0 }}>
+          <div style={{ marginBottom: 14 }}>
+            {sectionLabel('Proveedor')}
+            <Select
+              style={{ width: '100%' }}
+              value={supplierId}
+              onChange={setSupplierId}
+              options={activos.map(sp => ({ value: sp.id, label: sp.name, hint: sp.phone ?? undefined }))}
+              placeholder="Elegir proveedor"
+            />
+            {activos.length === 0 && (
+              <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 5 }}>
+                No hay proveedores activos. Créalos primero en Compras.
+              </div>
+            )}
+          </div>
+
+          <div style={{ marginBottom: 14 }}>
+            {sectionLabel('Valor que se debe')}
+            <input
+              type="number" min={0} step="any" inputMode="decimal"
+              value={amount} onChange={e => setAmount(e.target.value)}
+              placeholder="0" style={inputStyle}
+            />
+            {monto > 0 && (
+              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 5 }}>{formatCOP(monto)}</div>
+            )}
+          </div>
+
+          <div style={{ marginBottom: 14 }}>
+            {sectionLabel('Concepto')}
+            <textarea
+              value={concept} onChange={e => setConcept(e.target.value)} rows={2} maxLength={500}
+              placeholder="Ej: saldo pendiente al 31 de diciembre, remisión 4471"
+              style={{ ...inputStyle, resize: 'vertical' }}
+            />
+            <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 5 }}>
+              Obligatorio. Sin concepto, en tres meses nadie sabe de qué era la deuda.
+            </div>
+          </div>
+
+          <div>
+            {sectionLabel('Fecha de vencimiento (opcional)')}
+            <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} style={inputStyle} />
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, padding: '14px 22px', borderTop: '1px solid var(--border)' }}>
+          <GhostBtn onClick={onClose} disabled={crear.isPending}>Cancelar</GhostBtn>
+          <PrimaryBtn onClick={() => crear.mutate()} disabled={!valido || crear.isPending} loading={crear.isPending}>
+            Registrar deuda
+          </PrimaryBtn>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function AccountsPayablePage() {
   const [statusFilter, setStatusFilter]     = useState('all')
   const [supplierFilter, setSupplierFilter] = useState('')
@@ -330,6 +440,7 @@ export function AccountsPayablePage() {
   const PAGE_SIZE = 12
   const [selectedAp, setSelectedAp]         = useState<AccountsPayableDto | null>(null)
   const [modalMode, setModalMode]           = useState<ModalMode>('detail')
+  const [nuevaDeuda, setNuevaDeuda]         = useState(false)
 
   const { data: invoices = [], isLoading } = useQuery<AccountsPayableDto[]>({
     queryKey: ['accounts-payable'],
@@ -344,7 +455,7 @@ export function AccountsPayablePage() {
     const matchSupplier = supplierFilter === '' || ap.supplierName === supplierFilter
     const matchSearch   = !apq
       || (ap.invoiceNumber ?? '').toLowerCase().includes(apq)
-      || ap.orderNumber.toLowerCase().includes(apq)
+      || (ap.orderNumber ?? '').toLowerCase().includes(apq)
       || ap.supplierName.toLowerCase().includes(apq)
     return matchStatus && matchSupplier && matchSearch
   })
@@ -377,7 +488,10 @@ export function AccountsPayablePage() {
       </div>
 
       <Card>
-        <CardHeader title="Facturas de proveedores" />
+        <CardHeader
+          title="Facturas de proveedores"
+          action={<PrimaryBtn onClick={() => setNuevaDeuda(true)}>Registrar deuda</PrimaryBtn>}
+        />
 
         {/* Filters */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 18px', borderBottom: '1px solid var(--border)', flexWrap: 'wrap' }}>
@@ -463,7 +577,9 @@ export function AccountsPayablePage() {
                       </span>
                     </td>
                     <td style={{ ...tdStyle, fontWeight: 500, color: 'var(--text)' }}>{ap.supplierName}</td>
-                    <td style={{ ...tdStyle, fontSize: 12, color: 'var(--muted)' }}>{ap.orderNumber}</td>
+                    <td style={{ ...tdStyle, fontSize: 12, color: 'var(--muted)' }}>
+                      {ap.orderNumber ?? <span style={{ fontStyle: 'italic' }}>Sin orden</span>}
+                    </td>
                     <td style={{
                       ...tdStyle,
                       color: isOverdue(ap) ? 'var(--neg)' : 'var(--text-2)',
@@ -511,6 +627,8 @@ export function AccountsPayablePage() {
           onClose={() => setSelectedAp(null)}
         />
       )}
+
+      {nuevaDeuda && <NuevaDeudaModal onClose={() => setNuevaDeuda(false)} />}
     </div>
   )
 }

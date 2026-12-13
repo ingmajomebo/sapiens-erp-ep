@@ -1601,6 +1601,9 @@ export function Inventory() {
             <GhostBtn onClick={() => setShowImport(true)} style={{ fontSize: 12, padding: '6px 11px' }}>
               📊 Importar Excel
             </GhostBtn>
+            <GhostBtn onClick={() => openDrawer('inventoryEntry')} style={{ fontSize: 12, padding: '6px 11px' }}>
+              + {t.btn_new_entry}
+            </GhostBtn>
             <PrimaryBtn onClick={() => openDrawer('product')}>+ {t.btn_new_product}</PrimaryBtn>
           </div>
         } />

@@ -5,11 +5,14 @@ import { useAppStore } from '../store/useAppStore'
 import { translations } from '../i18n/translations'
 import { Button } from './Button'
 import { toast } from './toast'
+import { fechaLocalISO } from './fechas'
 import { formatCOP } from './currency'
 import { productApi, categoryApi, subcategoryApi } from '../features/catalog/api/productApi'
 import { supplierApi } from '../features/procurement/api/supplierApi'
 import { purchaseOrderApi } from '../features/procurement/api/purchaseOrderApi'
 import { warehouseApi } from '../features/inventory/api/warehouseApi'
+import { inventoryApi } from '../features/inventory/api/inventoryApi'
+import { Select } from './Select'
 import type { UnitOfMeasure, ProductType, ProductStatus } from './types'
 
 const XIcon = () => (
@@ -717,6 +720,261 @@ function SupplierForm() {
   )
 }
 
+// ── Entrada de inventario ──────────────────────────────────────────────────
+
+interface EntryLine {
+  id: number
+  productId: string
+  quantity: string
+  unitCost: string
+}
+
+/**
+ * Carga stock sin orden de compra ni proveedor.
+ *
+ * PARA QUÉ EXISTE
+ * El inventario con el que se arranca ya está en el local: nadie se lo compró
+ * a nadie dentro del sistema. Meterlo con una orden de compra obligaría a
+ * inventar un proveedor y, peor, dejaría abierta una cuenta por pagar por el
+ * valor de todo el conteo, porque recibir una orden siempre genera una.
+ *
+ * Llama a POST /inventory/entries, que no pide proveedor: crea el lote y el
+ * movimiento ENTRY. El stock se sigue calculando sumando movimientos, nunca
+ * se escribe directo.
+ *
+ * POR QUÉ VARIAS LÍNEAS Y NO UNA
+ * Un conteo inicial son treinta o cuarenta productos. De a uno serían treinta
+ * aperturas del cajón.
+ *
+ * QUÉ PASA SI UNA LÍNEA FALLA
+ * El endpoint recibe una entrada por llamada, así que se envían en orden. Los
+ * movimientos de inventario son inmutables: lo que ya entró no se puede
+ * deshacer. Por eso las líneas que pasaron se borran del formulario y las que
+ * fallaron se quedan, con el aviso de cuántas fueron — en vez de fingir que
+ * la carga entera se revirtió.
+ */
+function InventoryEntryForm() {
+  const { closeDrawer } = useAppStore()
+  const qc = useQueryClient()
+
+  const [warehouseId, setWarehouseId] = useState('')
+  const [receivedAt, setReceivedAt]   = useState(() => fechaLocalISO())
+  const [notes, setNotes]             = useState('')
+  const [lines, setLines]             = useState<EntryLine[]>([
+    { id: 1, productId: '', quantity: '', unitCost: '' },
+  ])
+
+  const { data: productsPage } = useQuery({ queryKey: ['products'], queryFn: () => productApi.listAll(0, 500) })
+  const { data: warehouses = [] } = useQuery({ queryKey: ['warehouses'], queryFn: warehouseApi.listAll })
+
+  const products = (productsPage?.content ?? []).filter(p => p.status !== 'INACTIVE')
+  const productMap = Object.fromEntries(products.map(p => [p.id, p]))
+
+  // El almacén casi siempre es el principal: se deriva en vez de un efecto.
+  const almacenActivo = warehouseId !== ''
+    ? warehouseId
+    : (warehouses.find(w => w.active && w.isDefault)?.id ?? warehouses.find(w => w.active)?.id ?? '')
+
+  const yaPuestos = new Set(lines.map(l => l.productId).filter(Boolean))
+
+  function updateLine(id: number, field: keyof Omit<EntryLine, 'id'>, value: string) {
+    setLines(ls => ls.map(l => {
+      if (l.id !== id) return l
+      const next = { ...l, [field]: value }
+      // Al elegir producto se propone su último costo conocido; sigue editable.
+      if (field === 'productId' && next.unitCost === '') {
+        const p = productMap[value]
+        const costo = p?.purchaseCostLast ?? p?.purchaseCost
+        if (costo != null) next.unitCost = String(costo)
+      }
+      return next
+    }))
+  }
+
+  const addLine = () => setLines(ls => [...ls, { id: Date.now(), productId: '', quantity: '', unitCost: '' }])
+  const removeLine = (id: number) => setLines(ls => (ls.length === 1 ? ls : ls.filter(l => l.id !== id)))
+
+  const num = (v: string) => parseFloat(v.replace(',', '.'))
+  const lineaValida = (l: EntryLine) =>
+    l.productId !== '' && num(l.quantity) > 0 && num(l.unitCost) >= 0
+  const validas = lines.filter(lineaValida)
+  const total = validas.reduce((s, l) => s + num(l.quantity) * num(l.unitCost), 0)
+
+  async function handleSave() {
+    if (almacenActivo === '') throw new Error('Elige el almacén donde está la mercancía')
+    if (validas.length === 0) throw new Error('Agrega al menos un producto con cantidad y costo')
+
+    const hechas: number[] = []
+    let primerFallo: string | null = null
+
+    for (const l of validas) {
+      try {
+        await inventoryApi.createEntry({
+          productId: l.productId,
+          quantity: num(l.quantity),
+          purchasePrice: num(l.unitCost),
+          receivedAt,
+          warehouseId: almacenActivo,
+          notes: notes.trim() !== '' ? notes.trim() : null,
+        })
+        hechas.push(l.id)
+      } catch (err: unknown) {
+        primerFallo =
+          (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+          ?? (err instanceof Error ? err.message : 'Error desconocido')
+        break
+      }
+    }
+
+    if (hechas.length > 0) {
+      setLines(ls => {
+        const quedan = ls.filter(l => !hechas.includes(l.id))
+        return quedan.length > 0 ? quedan : [{ id: Date.now(), productId: '', quantity: '', unitCost: '' }]
+      })
+      await qc.invalidateQueries({ queryKey: ['products'] })
+      await qc.invalidateQueries({ queryKey: ['stock'] })
+      await qc.invalidateQueries({ queryKey: ['movements'] })
+    }
+
+    if (primerFallo !== null) {
+      throw new Error(
+        `Entraron ${hechas.length} de ${validas.length}. Se detuvo en «`
+        + (productMap[validas[hechas.length]?.productId ?? '']?.name ?? 'una línea')
+        + `»: ${primerFallo}. Las que faltan siguen en el formulario.`)
+    }
+  }
+
+  const thEntry: React.CSSProperties = {
+    fontSize: 10.5, fontWeight: 700, letterSpacing: '0.06em',
+    textTransform: 'uppercase', color: 'var(--muted)',
+    padding: '8px 10px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap',
+  }
+  const tdEntry: React.CSSProperties = { padding: '6px 8px', verticalAlign: 'middle' }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20, paddingBottom: 24 }}>
+      <div style={{
+        padding: '10px 12px', borderRadius: 8, background: 'var(--accent-weak)',
+        border: '1px solid var(--accent-line)', fontSize: 12.5, color: 'var(--accent-text)', lineHeight: 1.5,
+      }}>
+        Carga existencia sin proveedor ni orden de compra, para el conteo con el
+        que arranca el sistema. No genera ninguna cuenta por pagar.
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <Field label="Almacén donde está" required>
+          <Select
+            style={{ width: '100%' }}
+            value={almacenActivo}
+            onChange={setWarehouseId}
+            options={warehouses.filter(w => w.active).map(w => ({
+              value: w.id, label: w.name, hint: w.isDefault ? 'Principal' : undefined,
+            }))}
+            placeholder="Elegir almacén"
+          />
+        </Field>
+        <Field label="Fecha del conteo">
+          <input style={inputStyle} type="date" value={receivedAt}
+            onChange={e => setReceivedAt(e.target.value)} />
+        </Field>
+      </div>
+
+      <div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--muted)' }}>
+            Conteo
+          </div>
+          <Button variant="ghost" size="sm" onClick={addLine}>+ Añadir producto</Button>
+        </div>
+
+        <div style={{ border: '1px solid var(--border)', borderRadius: 8, overflow: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 620 }}>
+            <thead>
+              <tr style={{ background: 'var(--surface-2)' }}>
+                <th style={{ ...thEntry, textAlign: 'left', minWidth: 200 }}>Producto</th>
+                <th style={{ ...thEntry, textAlign: 'right', width: 92 }}>Cantidad</th>
+                <th style={{ ...thEntry, textAlign: 'center', width: 56 }}>Unidad</th>
+                <th style={{ ...thEntry, textAlign: 'right', width: 110 }}>Costo unit.</th>
+                <th style={{ ...thEntry, textAlign: 'right', width: 110 }}>Total línea</th>
+                <th style={{ width: 32, borderBottom: '1px solid var(--border)' }} />
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map(l => {
+                const p = productMap[l.productId]
+                const subtotal = lineaValida(l) ? num(l.quantity) * num(l.unitCost) : 0
+                return (
+                  <tr key={l.id} style={{ borderBottom: '1px solid var(--line)' }}>
+                    <td style={tdEntry}>
+                      <Select
+                        style={{ width: '100%' }}
+                        value={l.productId}
+                        onChange={v => updateLine(l.id, 'productId', v)}
+                        options={products
+                          .filter(op => op.id === l.productId || !yaPuestos.has(op.id))
+                          .map(op => ({ value: op.id, label: op.name, hint: op.sku ?? undefined }))}
+                        placeholder="Elegir producto"
+                      />
+                    </td>
+                    <td style={tdEntry}>
+                      <input style={{ ...inputStyle, textAlign: 'right' }} type="number" min={0} step="any"
+                        value={l.quantity} onChange={e => updateLine(l.id, 'quantity', e.target.value)}
+                        placeholder="0" aria-label="Cantidad" />
+                    </td>
+                    <td style={{ ...tdEntry, textAlign: 'center', fontSize: 12, color: 'var(--muted)' }}>
+                      {p?.unitOfMeasure ?? '—'}
+                    </td>
+                    <td style={tdEntry}>
+                      <input style={{ ...inputStyle, textAlign: 'right' }} type="number" min={0} step="any"
+                        value={l.unitCost} onChange={e => updateLine(l.id, 'unitCost', e.target.value)}
+                        placeholder="0" aria-label="Costo unitario" />
+                    </td>
+                    <td style={{ ...tdEntry, textAlign: 'right', fontSize: 12.5, fontWeight: 600 }}>
+                      {subtotal > 0 ? formatCOP(subtotal) : '—'}
+                    </td>
+                    <td style={{ ...tdEntry, textAlign: 'center' }}>
+                      <button onClick={() => removeLine(l.id)} disabled={lines.length === 1}
+                        aria-label="Quitar línea"
+                        style={{
+                          background: 'none', border: 'none', color: 'var(--neg)', fontSize: 15,
+                          cursor: lines.length === 1 ? 'not-allowed' : 'pointer',
+                          opacity: lines.length === 1 ? 0.3 : 1, lineHeight: 1,
+                        }}>×</button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+            <tfoot>
+              <tr style={{ background: 'var(--surface-2)' }}>
+                <td colSpan={4} style={{ ...tdEntry, textAlign: 'right', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Valor del inventario cargado
+                </td>
+                <td style={{ ...tdEntry, textAlign: 'right', fontSize: 14, fontWeight: 700 }}>{formatCOP(total)}</td>
+                <td />
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 8, lineHeight: 1.5 }}>
+          El costo es obligatorio: de él salen el margen de cada venta y el orden FIFO
+          de los lotes. Se propone el último costo conocido del producto, si lo hay.
+        </div>
+      </div>
+
+      <Field label="Nota" note="Queda en todos los movimientos de esta carga.">
+        <textarea style={{ ...inputStyle, minHeight: 56, resize: 'vertical' }}
+          placeholder="Ej: conteo físico de apertura"
+          value={notes} onChange={e => setNotes(e.target.value)} />
+      </Field>
+
+      <DrawerFooter onClose={closeDrawer} saveLabel="Cargar inventario" cancelLabel="Cancelar"
+        drawerType="inventoryEntry" onSave={handleSave} />
+    </div>
+  )
+}
+
 // ── Purchase Order Form ────────────────────────────────────────────────────
 
 interface POLine {
@@ -1334,6 +1592,7 @@ const drawerToastMessages: Record<string, string> = {
   product:       'Producto creado',
   supplier:      'Proveedor guardado',
   po:            'Recepción registrada — stock actualizado',
+  inventoryEntry: 'Inventario cargado — stock actualizado',
   sale:          'Venta registrada',
   invoice:       'Factura generada',
   expense:       'Gasto registrado',
@@ -1392,10 +1651,11 @@ function DrawerFooter({ onClose, saveLabel, cancelLabel, danger, drawerType, onS
 
 // ── Drawer shell ───────────────────────────────────────────────────────────────
 
-const drawerTitleKeys: Record<string, 'btn_new_product' | 'btn_new_po' | 'btn_new_sale' | 'btn_new_invoice' | 'btn_new_expense' | 'btn_close_register' | 'btn_open_register' | 'btn_new_supplier'> = {
+const drawerTitleKeys: Record<string, 'btn_new_product' | 'btn_new_entry' | 'btn_new_po' | 'btn_new_sale' | 'btn_new_invoice' | 'btn_new_expense' | 'btn_close_register' | 'btn_open_register' | 'btn_new_supplier'> = {
   product:       'btn_new_product',
   supplier:      'btn_new_supplier',
   po:            'btn_new_po',
+  inventoryEntry: 'btn_new_entry',
   sale:          'btn_new_sale',
   invoice:       'btn_new_invoice',
   expense:       'btn_new_expense',
@@ -1418,7 +1678,7 @@ export function Drawer() {
 
       <div style={{
         position: 'absolute', top: 0, right: 0, bottom: 0,
-        width: drawerType === 'po' ? 860 : 520,
+        width: drawerType === 'po' || drawerType === 'inventoryEntry' ? 860 : 520,
         background: 'var(--surface)',
         boxShadow: 'var(--shadow)',
         display: 'flex', flexDirection: 'column',
@@ -1442,6 +1702,7 @@ export function Drawer() {
           {drawerType === 'product'       && <ProductForm />}
           {drawerType === 'supplier'      && <SupplierForm />}
           {drawerType === 'po'            && <POForm />}
+          {drawerType === 'inventoryEntry' && <InventoryEntryForm />}
           {drawerType === 'sale'          && <SaleForm />}
           {drawerType === 'invoice'       && <InvoiceForm />}
           {drawerType === 'expense'       && <ExpenseForm />}

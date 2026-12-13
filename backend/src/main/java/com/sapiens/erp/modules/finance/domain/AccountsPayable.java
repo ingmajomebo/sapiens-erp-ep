@@ -23,8 +23,9 @@ public class AccountsPayable extends AuditableEntity {
     @Id
     private UUID id;
 
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "purchase_order_id", nullable = false, unique = true)
+    /** Nula en las deudas registradas a mano (saldos iniciales, acuerdos de palabra). */
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "purchase_order_id", unique = true)
     private PurchaseOrder purchaseOrder;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -66,6 +67,33 @@ public class AccountsPayable extends AuditableEntity {
         ap.status = AccountsPayableStatus.PENDING;
         ap.dueDate = dueDate;
         return ap;
+    }
+
+    /**
+     * Deuda registrada a mano, sin orden de compra ni mercancía detrás.
+     *
+     * Sirve para los saldos que ya se arrastran cuando el sistema entra en
+     * operación y para lo que se acuerda de palabra con el proveedor. El resto
+     * del ciclo —abonos, saldo, estado— es idéntico al de una factura normal.
+     */
+    public static AccountsPayable createManual(Supplier supplier, BigDecimal amount,
+                                               String invoiceNumber, LocalDate dueDate,
+                                               String notes) {
+        AccountsPayable ap = new AccountsPayable();
+        ap.id = UUID.randomUUID();
+        ap.supplier = supplier;
+        ap.invoiceNumber = invoiceNumber;
+        ap.totalAmount = amount;
+        ap.paidAmount = BigDecimal.ZERO;
+        ap.status = AccountsPayableStatus.PENDING;
+        ap.dueDate = dueDate;
+        ap.notes = notes;
+        return ap;
+    }
+
+    /** Verdadero cuando la deuda no nació de una orden de compra. */
+    public boolean isManual() {
+        return purchaseOrder == null;
     }
 
     public BigDecimal pendingAmount() {

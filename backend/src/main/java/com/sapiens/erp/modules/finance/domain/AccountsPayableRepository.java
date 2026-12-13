@@ -9,10 +9,14 @@ import java.util.UUID;
 
 public interface AccountsPayableRepository extends JpaRepository<AccountsPayable, UUID> {
 
+    // Los listados usan LEFT JOIN sobre la orden a propósito: las deudas
+    // registradas a mano no tienen orden, y con un JOIN normal desaparecerían
+    // de la pantalla sin dar ningún error.
+
     @Query("""
             SELECT ap FROM AccountsPayable ap
             JOIN FETCH ap.supplier
-            JOIN FETCH ap.purchaseOrder
+            LEFT JOIN FETCH ap.purchaseOrder
             WHERE ap.deletedAt IS NULL
             ORDER BY ap.createdAt DESC
             """)
@@ -21,7 +25,7 @@ public interface AccountsPayableRepository extends JpaRepository<AccountsPayable
     @Query("""
             SELECT ap FROM AccountsPayable ap
             JOIN FETCH ap.supplier
-            JOIN FETCH ap.purchaseOrder
+            LEFT JOIN FETCH ap.purchaseOrder
             WHERE ap.status IN ('PENDING', 'PARTIALLY_PAID')
               AND ap.deletedAt IS NULL
             ORDER BY ap.dueDate ASC NULLS LAST, ap.createdAt ASC

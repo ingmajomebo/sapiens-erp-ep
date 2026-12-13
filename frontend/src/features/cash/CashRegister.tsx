@@ -406,7 +406,7 @@ function PaymentModal({ ap, onClose }: { ap: AccountsPayableDto; onClose: () => 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px 12px', borderBottom: '1px solid var(--border)' }}>
           <div>
             <div style={{ fontSize: 14.5, fontWeight: 700 }}>Registrar pago</div>
-            <div style={{ fontSize: 12, color: 'var(--muted)' }}>{ap.orderNumber} · {ap.supplierName}</div>
+            <div style={{ fontSize: 12, color: 'var(--muted)' }}>{ap.orderNumber ?? 'Sin orden'} · {ap.supplierName}</div>
           </div>
           <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 20, color: 'var(--muted)' }}>×</button>
         </div>
@@ -688,7 +688,7 @@ export function CashRegister() {
                           onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
                         >
                           <td style={{ ...tdStyle, fontWeight: 600 }}>{ap.supplierName}</td>
-                          <td style={{ ...tdStyle, fontFamily: 'monospace', color: 'var(--accent)', fontWeight: 700 }}>{ap.orderNumber}</td>
+                          <td style={{ ...tdStyle, fontFamily: 'monospace', color: 'var(--accent)', fontWeight: 700 }}>{ap.orderNumber ?? '—'}</td>
                           <td style={{ ...tdStyle, textAlign: 'right' }}>{formatCOP(ap.totalAmount)}</td>
                           <td style={{ ...tdStyle, textAlign: 'right', color: 'var(--pos)' }}>{ap.paidAmount > 0 ? formatCOP(ap.paidAmount) : '—'}</td>
                           <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 700, color: 'var(--neg)' }}>{formatCOP(ap.pendingAmount)}</td>

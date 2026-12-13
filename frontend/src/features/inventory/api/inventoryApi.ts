@@ -59,6 +59,7 @@ export interface CreateEntryDto {
   invoiceNumber?: string | null
   notes?: string | null
   createdBy?: string | null
+  warehouseId?: string | null
 }
 
 export interface TransferRequestDto {

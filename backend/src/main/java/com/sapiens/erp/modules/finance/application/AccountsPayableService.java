@@ -1,10 +1,14 @@
 package com.sapiens.erp.modules.finance.application;
 
 import com.sapiens.erp.modules.finance.api.dto.AccountsPayableResponse;
+import com.sapiens.erp.modules.finance.api.dto.ManualPayableRequest;
 import com.sapiens.erp.modules.finance.api.dto.PaymentRequest;
 import com.sapiens.erp.modules.finance.api.dto.SupplierPaymentResponse;
 import com.sapiens.erp.modules.finance.domain.*;
 import com.sapiens.erp.modules.procurement.domain.PurchaseReceipt;
+import com.sapiens.erp.modules.procurement.domain.Supplier;
+import com.sapiens.erp.modules.procurement.domain.SupplierRepository;
+import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +23,7 @@ public class AccountsPayableService {
 
     private final AccountsPayableRepository repository;
     private final SupplierPaymentRepository paymentRepository;
+    private final SupplierRepository supplierRepository;
     private final FinancialAccountService financialAccountService;
     private final CashSessionService cashSessionService;
 
@@ -48,6 +53,29 @@ public class AccountsPayableService {
         return paymentRepository.findByAccountsPayableId(apId).stream()
                 .map(SupplierPaymentResponse::from)
                 .toList();
+    }
+
+    /**
+     * Abre una deuda a mano, sin orden de compra detrás.
+     *
+     * El consecutivo lleva prefijo DEU para que en el listado se distinga de
+     * una FAC, que sí tiene mercancía respaldándola. Sale de la misma secuencia
+     * que las facturas, así que nunca choca con una.
+     */
+    @Transactional
+    public AccountsPayableResponse createManual(ManualPayableRequest req) {
+        // EntityNotFoundException, no IllegalArgumentException: el manejador global
+        // traduce la primera a 404 y la segunda a 409, y un proveedor que no
+        // existe no es un conflicto.
+        Supplier supplier = supplierRepository.findById(req.supplierId())
+                .filter(Supplier::isActive)
+                .orElseThrow(() -> new EntityNotFoundException("Proveedor no encontrado: " + req.supplierId()));
+
+        String invoiceNumber = String.format("DEU-%06d", repository.nextInvoiceNumber());
+        AccountsPayable ap = AccountsPayable.createManual(
+                supplier, req.amount(), invoiceNumber, req.dueDate(), req.concept());
+
+        return AccountsPayableResponse.from(repository.save(ap));
     }
 
     @Transactional

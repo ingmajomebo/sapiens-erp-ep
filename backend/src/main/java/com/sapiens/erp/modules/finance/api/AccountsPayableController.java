@@ -1,11 +1,13 @@
 package com.sapiens.erp.modules.finance.api;
 
 import com.sapiens.erp.modules.finance.api.dto.AccountsPayableResponse;
+import com.sapiens.erp.modules.finance.api.dto.ManualPayableRequest;
 import com.sapiens.erp.modules.finance.api.dto.PaymentRequest;
 import com.sapiens.erp.modules.finance.api.dto.SupplierPaymentResponse;
 import com.sapiens.erp.modules.finance.application.AccountsPayableService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -38,6 +40,13 @@ public class AccountsPayableController {
     @GetMapping("/{id}/payments")
     public ResponseEntity<List<SupplierPaymentResponse>> getPayments(@PathVariable UUID id) {
         return ResponseEntity.ok(service.getPaymentHistory(id));
+    }
+
+    @PostMapping
+    @PreAuthorize("hasAuthority('FINANCE_PAYABLE_MANAGE')")
+    public ResponseEntity<AccountsPayableResponse> createManual(
+            @Valid @RequestBody ManualPayableRequest req) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.createManual(req));
     }
 
     @PostMapping("/{id}/pay")
