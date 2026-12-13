@@ -6,7 +6,7 @@ import { salesInvoiceApi } from '../../features/sales/api/salesApi'
 import { cashSessionApi } from '../../features/cash/cashSessionApi'
 import { receivablesApi } from '../../features/receivables/api/receivablesApi'
 import { formatCOP } from '../../shared/currency'
-import { esDelDia } from '../fechas'
+import { esDelDia } from '../../shared/fechas'
 
 /* ============================================================================
    Resumen del día.

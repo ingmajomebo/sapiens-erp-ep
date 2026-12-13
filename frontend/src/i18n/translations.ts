@@ -40,6 +40,7 @@ const en = {
   btn_export: 'Export',
   btn_new_product: 'New product',
   btn_new_po: 'New purchase order',
+  btn_new_entry: 'Load inventory',
   btn_new_sale: 'New sale',
   btn_new_invoice: 'New invoice',
   btn_new_expense: 'New expense',
@@ -350,6 +351,12 @@ const en = {
   m_dark_mode: 'Dark mode',
   m_light_mode: 'Light mode',
   m_desktop_version: 'Desktop version',
+  m_tab_new: 'New',
+  m_new_title: 'What do you want to record?',
+  m_new_sale: 'New sale',
+  m_new_sale_hint: 'Customer order. Invoicing stays on the desktop.',
+  m_new_purchase: 'Purchase order',
+  m_new_purchase_hint: 'Supplier order. Saved as a draft.',
 }
 
 const es: typeof en = {
@@ -392,6 +399,7 @@ const es: typeof en = {
   btn_export: 'Exportar',
   btn_new_product: 'Nuevo producto',
   btn_new_po: 'Nueva orden de compra',
+  btn_new_entry: 'Cargar inventario',
   btn_new_sale: 'Nueva venta',
   btn_new_invoice: 'Nueva factura',
   btn_new_expense: 'Nuevo gasto',
@@ -702,6 +710,12 @@ const es: typeof en = {
   m_dark_mode: 'Modo oscuro',
   m_light_mode: 'Modo claro',
   m_desktop_version: 'Versión de escritorio',
+  m_tab_new: 'Nuevo',
+  m_new_title: '¿Qué quieres registrar?',
+  m_new_sale: 'Nueva venta',
+  m_new_sale_hint: 'Pedido del cliente. Facturar se hace en el escritorio.',
+  m_new_purchase: 'Orden de compra',
+  m_new_purchase_hint: 'Pedido al proveedor. Queda en borrador.',
 }
 
 const pt: typeof en = {
@@ -744,6 +758,7 @@ const pt: typeof en = {
   btn_export: 'Exportar',
   btn_new_product: 'Novo produto',
   btn_new_po: 'Nova ordem de compra',
+  btn_new_entry: 'Carregar inventário',
   btn_new_sale: 'Nova venda',
   btn_new_invoice: 'Nova fatura',
   btn_new_expense: 'Nova despesa',
@@ -1054,6 +1069,12 @@ const pt: typeof en = {
   m_dark_mode: 'Modo escuro',
   m_light_mode: 'Modo claro',
   m_desktop_version: 'Versão desktop',
+  m_tab_new: 'Novo',
+  m_new_title: 'O que você quer registrar?',
+  m_new_sale: 'Nova venda',
+  m_new_sale_hint: 'Pedido do cliente. Faturar é feito no desktop.',
+  m_new_purchase: 'Ordem de compra',
+  m_new_purchase_hint: 'Pedido ao fornecedor. Fica como rascunho.',
 }
 
 export const translations = { en, es, pt }

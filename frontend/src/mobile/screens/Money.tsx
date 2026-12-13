@@ -10,8 +10,9 @@ import {
 } from '../../features/finance/api/expensesApi'
 import { cashBanksApi } from '../../features/finance/api/cashBanksApi'
 import { formatCOP } from '../../shared/currency'
+import { mensajeDeError } from '../../api/mensajeDeError'
 import { toast } from '../../shared/toast'
-import { fechaLocalISO, horaCorta } from '../fechas'
+import { fechaLocalISO, horaCorta } from '../../shared/fechas'
 
 /* ============================================================================
    Caja del día y registro de gastos.
@@ -190,9 +191,7 @@ function GastoSheet({ onClose }: { onClose: () => void }) {
       toast(`Gasto de ${formatCOP(gasto.amount)} registrado`)
       onClose()
     },
-    onError: (e: unknown) => {
-      toast(e instanceof Error ? e.message : 'No se pudo registrar el gasto', 'error')
-    },
+    onError: (e: unknown) => toast(mensajeDeError(e, 'No se pudo registrar el gasto'), 'error'),
   })
 
   return (

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Card, CardHeader, StatusChip, PrimaryBtn, Select } from '../../shared/helpers'
-import { Screen, Row, Sheet, Field, EmptyState, Loading, inputStyle } from '../kit'
+import { Screen, Row, Sheet, Field, Segmented, EmptyState, Loading, inputStyle } from '../kit'
 import {
   receivablesApi,
   type ReceivableDto,
@@ -10,6 +10,7 @@ import {
 import { cashBanksApi } from '../../features/finance/api/cashBanksApi'
 import { formatCOP } from '../../shared/currency'
 import { invalidarVentas } from '../../api/invalidarVentas'
+import { mensajeDeError } from '../../api/mensajeDeError'
 import { toast } from '../../shared/toast'
 
 /* ============================================================================
@@ -147,10 +148,7 @@ function AbonoSheet({ receivable, onClose }: { receivable: ReceivableDto; onClos
       toast(`Recibo ${recibo.number} · ${formatCOP(recibo.amount)} de ${receivable.customerName}`)
       onClose()
     },
-    onError: (e: unknown) => {
-      const mensaje = e instanceof Error ? e.message : 'No se pudo registrar el abono'
-      toast(mensaje, 'error')
-    },
+    onError: (e: unknown) => toast(mensajeDeError(e, 'No se pudo registrar el abono'), 'error'),
   })
 
   return (
@@ -182,27 +180,15 @@ function AbonoSheet({ receivable, onClose }: { receivable: ReceivableDto; onClos
       </Card>
 
       <Field label="Cuánto abona">
-        {/* Segmentado, igual que el modal de escritorio pero con alto táctil. */}
-        <div style={{
-          display: 'flex', border: '1.5px solid var(--border)', borderRadius: 11,
-          overflow: 'hidden', marginBottom: completo ? 0 : 10,
-        }}>
-          {([[true, 'Todo lo pendiente'], [false, 'Otro monto']] as const).map(([valor, etiqueta]) => (
-            <button
-              key={etiqueta}
-              type="button"
-              onClick={() => setCompleto(valor)}
-              style={{
-                flex: 1, height: 46, fontSize: 14, cursor: 'pointer',
-                fontWeight: completo === valor ? 700 : 500,
-                fontFamily: 'inherit', border: 'none',
-                background: completo === valor ? 'var(--accent-weak)' : 'transparent',
-                color: completo === valor ? 'var(--accent-text)' : 'var(--muted)',
-              }}
-            >
-              {etiqueta}
-            </button>
-          ))}
+        <div style={{ marginBottom: completo ? 0 : 10 }}>
+          <Segmented
+            value={completo}
+            onChange={setCompleto}
+            options={[
+              { value: true, label: 'Todo lo pendiente' },
+              { value: false, label: 'Otro monto' },
+            ]}
+          />
         </div>
         {!completo && (
           <input

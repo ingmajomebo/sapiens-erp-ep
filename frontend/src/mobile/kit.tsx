@@ -184,7 +184,9 @@ export function Sheet({
           </button>
         </div>
 
-        <div style={{ padding: 16, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {/* minHeight:0 deja que este bloque se encoja; sin eso un formulario
+            largo empuja el pie de la hoja fuera de la pantalla. */}
+        <div style={{ padding: 16, overflowY: 'auto', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
           {children}
         </div>
 
@@ -265,6 +267,45 @@ export function Loading({ rows = 3 }: { rows?: number }) {
           <div style={{ height: 11, width: `${52 + (i % 3) * 14}%`, borderRadius: 6, background: 'var(--line)' }} />
         </div>
       ))}
+    </div>
+  )
+}
+
+/**
+ * Control segmentado: dos o tres opciones excluyentes, a lo ancho.
+ *
+ * El escritorio usa `<Select>` para esto, pero abrir un desplegable para
+ * elegir entre dos cosas son tres toques donde cabe uno.
+ */
+export function Segmented<T extends string | boolean>({ value, onChange, options }: {
+  value: T
+  onChange: (value: T) => void
+  options: { value: T; label: string }[]
+}) {
+  return (
+    <div style={{
+      display: 'flex', border: '1.5px solid var(--border)', borderRadius: 11, overflow: 'hidden',
+    }}>
+      {options.map(o => {
+        const activo = o.value === value
+        return (
+          <button
+            key={String(o.value)}
+            type="button"
+            aria-pressed={activo}
+            onClick={() => onChange(o.value)}
+            style={{
+              flex: 1, height: 46, fontSize: 14, cursor: 'pointer',
+              fontWeight: activo ? 700 : 500,
+              fontFamily: 'inherit', border: 'none',
+              background: activo ? 'var(--accent-weak)' : 'transparent',
+              color: activo ? 'var(--accent-text)' : 'var(--muted)',
+            }}
+          >
+            {o.label}
+          </button>
+        )
+      })}
     </div>
   )
 }

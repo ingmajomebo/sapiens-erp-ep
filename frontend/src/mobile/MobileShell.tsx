@@ -2,11 +2,14 @@ import { useState } from 'react'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
 import { translations } from '../i18n/translations'
-import { NAV_HEIGHT } from './kit'
+import { NAV_HEIGHT, Sheet, Row } from './kit'
+import { Card } from '../shared/helpers'
 import { Today } from './screens/Today'
 import { Stock } from './screens/Stock'
 import { Collect } from './screens/Collect'
 import { Money } from './screens/Money'
+import { NewSale } from './screens/NewSale'
+import { NewPurchase } from './screens/NewPurchase'
 
 /* ============================================================================
    Shell móvil.
@@ -21,6 +24,12 @@ import { Money } from './screens/Money'
 
    Lo que sí se respeta: las etiquetas viven en `i18n/translations.ts` en los
    tres idiomas, y los colores salen solo de tokens del tema.
+
+   POR QUÉ UN BOTÓN CENTRAL Y NO DOS PESTAÑAS MÁS
+   Registrar una venta y pedirle al proveedor son acciones, no sitios donde
+   uno se queda: no tienen estado al que volver. Y seis pestañas a 390 px
+   dejan 65 px por columna, donde «Inventario» ya no cabe. Así que van en un
+   botón «+» en el centro de la barra, que abre un selector con las dos.
    ========================================================================== */
 
 type Tab = 'today' | 'stock' | 'collect' | 'money'
@@ -74,6 +83,7 @@ const TABS: TabDef[] = [
 export function MobileShell({ onUseDesktop }: { onUseDesktop: () => void }) {
   const [tab, setTab] = useState<Tab>('today')
   const [menuAbierto, setMenuAbierto] = useState(false)
+  const [nuevo, setNuevo] = useState<null | 'elegir' | 'venta' | 'compra'>(null)
   const { lang, theme, toggleTheme, companyName } = useAppStore()
   const { user, logout } = useAuthStore()
   const t = translations[lang]
@@ -160,43 +170,87 @@ export function MobileShell({ onUseDesktop }: { onUseDesktop: () => void }) {
           height: `calc(${NAV_HEIGHT}px + env(safe-area-inset-bottom))`,
           paddingBottom: 'env(safe-area-inset-bottom)',
           display: 'grid',
-          gridTemplateColumns: `repeat(${TABS.length}, 1fr)`,
+          // Las dos primeras pestañas, el «+», y las dos últimas.
+          gridTemplateColumns: '1fr 1fr 68px 1fr 1fr',
           background: 'color-mix(in srgb, var(--surface) 94%, transparent)',
           backdropFilter: 'blur(12px)',
           WebkitBackdropFilter: 'blur(12px)',
           borderTop: '1px solid var(--border)',
         }}
       >
-        {TABS.map(item => {
-          const activo = item.key === tab
-          return (
-            <button
-              key={item.key}
-              onClick={() => setTab(item.key)}
-              aria-current={activo ? 'page' : undefined}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 3,
-                height: NAV_HEIGHT,
-                color: activo ? 'var(--accent-text)' : 'var(--muted)',
-                WebkitTapHighlightColor: 'transparent',
-              }}
-            >
-              {item.icon}
-              <span style={{ fontSize: 10.5, fontWeight: activo ? 700 : 500 }}>
-                {t[item.tabKey]}
-              </span>
-            </button>
-          )
-        })}
+        {TABS.slice(0, 2).map(item => (
+          <TabButton key={item.key} item={item} activo={item.key === tab} label={t[item.tabKey]} onClick={() => setTab(item.key)} />
+        ))}
+
+        <button
+          onClick={() => setNuevo('elegir')}
+          aria-label={t.m_new_title}
+          style={{
+            border: 'none', background: 'transparent', cursor: 'pointer',
+            height: NAV_HEIGHT, display: 'flex', flexDirection: 'column',
+            alignItems: 'center', justifyContent: 'center', gap: 3,
+            color: 'var(--muted)', WebkitTapHighlightColor: 'transparent',
+          }}
+        >
+          <span style={{
+            width: 44, height: 44, borderRadius: 14, marginTop: -16,
+            background: 'var(--accent)', color: 'var(--surface)',
+            boxShadow: 'var(--shadow)',
+            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+          }}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round">
+              <path d="M12 5.5v13M5.5 12h13" />
+            </svg>
+          </span>
+          <span style={{ fontSize: 10.5, fontWeight: 500, marginTop: -2 }}>{t.m_tab_new}</span>
+        </button>
+
+        {TABS.slice(2).map(item => (
+          <TabButton key={item.key} item={item} activo={item.key === tab} label={t[item.tabKey]} onClick={() => setTab(item.key)} />
+        ))}
       </nav>
+
+      {nuevo === 'elegir' && (
+        <Sheet title={t.m_new_title} onClose={() => setNuevo(null)}>
+          <Card>
+            <Row divider={false} title={t.m_new_sale} sub={t.m_new_sale_hint} onClick={() => setNuevo('venta')} />
+            <Row title={t.m_new_purchase} sub={t.m_new_purchase_hint} onClick={() => setNuevo('compra')} />
+          </Card>
+        </Sheet>
+      )}
+      {nuevo === 'venta' && <NewSale onClose={() => setNuevo(null)} />}
+      {nuevo === 'compra' && <NewPurchase onClose={() => setNuevo(null)} />}
     </div>
+  )
+}
+
+function TabButton({ item, activo, label, onClick }: {
+  item: TabDef
+  activo: boolean
+  label: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      onClick={onClick}
+      aria-current={activo ? 'page' : undefined}
+      style={{
+        border: 'none',
+        background: 'transparent',
+        cursor: 'pointer',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 3,
+        height: NAV_HEIGHT,
+        color: activo ? 'var(--accent-text)' : 'var(--muted)',
+        WebkitTapHighlightColor: 'transparent',
+      }}
+    >
+      {item.icon}
+      <span style={{ fontSize: 10.5, fontWeight: activo ? 700 : 500 }}>{label}</span>
+    </button>
   )
 }
 
