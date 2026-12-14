@@ -10,5 +10,17 @@ package com.sapiens.erp.modules.inventory.domain;
 public enum MovementSourceType {
     INVENTORY_TRANSFORMATION,
     /** Reversión de una transformación anulada. */
-    INVENTORY_TRANSFORMATION_REVERSAL
+    INVENTORY_TRANSFORMATION_REVERSAL,
+    /** Egreso por la emisión de una factura de venta. */
+    SALES_INVOICE,
+    /** Reposición por la anulación de una factura ya emitida. */
+    SALES_INVOICE_CANCELLATION,
+    /** Ingreso por la recepción de una orden de compra. */
+    PURCHASE_RECEIPT,
+    /** Ajuste generado por un conteo físico. */
+    STOCKTAKE,
+    /** Egreso por devolución de mercancía al proveedor. */
+    PURCHASE_RETURN,
+    /** Ingreso por devolución parcial de un cliente. */
+    CUSTOMER_RETURN
 }

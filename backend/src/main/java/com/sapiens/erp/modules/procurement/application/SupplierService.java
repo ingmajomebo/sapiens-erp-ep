@@ -26,7 +26,12 @@ public class SupplierService {
     @Transactional
     public SupplierResponse create(SupplierRequest req) {
         if (supplierRepository.existsByNameIgnoreCaseAndDeletedAtIsNull(req.name())) {
-            throw new IllegalArgumentException("Supplier '" + req.name() + "' already exists");
+            throw new IllegalArgumentException("Ya existe un proveedor con el nombre '" + req.name() + "'");
+        }
+        // Dos proveedores con el mismo NIT parten la deuda en dos y nadie la cuadra.
+        if (req.taxId() != null && !req.taxId().isBlank()
+                && supplierRepository.existsByTaxIdIgnoreCaseAndDeletedAtIsNull(req.taxId())) {
+            throw new IllegalArgumentException("Ya existe un proveedor con el NIT '" + req.taxId() + "'");
         }
         Supplier s = Supplier.create(req.name(), req.contactName(), req.email(),
                 req.phone(), req.address(), req.taxId(), req.notes());
@@ -38,6 +43,13 @@ public class SupplierService {
         Supplier s = supplierRepository.findById(id)
                 .filter(Supplier::isActive)
                 .orElseThrow(() -> new SupplierNotFoundException(id));
+        if (supplierRepository.existsByNameIgnoreCaseAndIdNotAndDeletedAtIsNull(req.name(), id)) {
+            throw new IllegalArgumentException("Ya existe otro proveedor con el nombre '" + req.name() + "'");
+        }
+        if (req.taxId() != null && !req.taxId().isBlank()
+                && supplierRepository.existsByTaxIdIgnoreCaseAndIdNotAndDeletedAtIsNull(req.taxId(), id)) {
+            throw new IllegalArgumentException("Ya existe otro proveedor con el NIT '" + req.taxId() + "'");
+        }
         s.setName(req.name());
         s.setContactName(req.contactName());
         s.setEmail(req.email());

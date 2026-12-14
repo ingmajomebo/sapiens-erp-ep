@@ -152,7 +152,7 @@ public class PurchaseOrderService {
                         "Recepción OC " + po.getOrderNumber(),
                         null,
                         receivedWarehouseId
-                ));
+                ), com.sapiens.erp.modules.inventory.domain.MovementSourceType.PURCHASE_RECEIPT, po.getId());
             }
         }
 

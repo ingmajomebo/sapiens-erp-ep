@@ -29,6 +29,7 @@ import java.util.UUID;
 public class InventoryTransformationController {
 
     private final InventoryTransformationService service;
+    private final com.sapiens.erp.shared.security.CurrentUser currentUser;
 
     @GetMapping
     public List<TransformationResponse> list() {
@@ -93,7 +94,10 @@ public class InventoryTransformationController {
         return service.cancel(id, request.reason(), userOf(auth));
     }
 
+    /** El correo, no el UUID del token: la columna la lee una persona. */
     private String userOf(Authentication auth) {
+        String email = currentUser.emailOrNull();
+        if (email != null) return email;
         return auth != null ? auth.getName() : "sistema";
     }
 }

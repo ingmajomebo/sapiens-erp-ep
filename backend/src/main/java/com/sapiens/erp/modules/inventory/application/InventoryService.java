@@ -8,6 +8,7 @@ import com.sapiens.erp.modules.catalog.domain.exception.ProductNotFoundException
 import com.sapiens.erp.modules.inventory.api.dto.*;
 import com.sapiens.erp.modules.inventory.domain.*;
 import com.sapiens.erp.modules.inventory.domain.exception.*;
+import com.sapiens.erp.shared.security.CurrentUser;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,6 +36,7 @@ public class InventoryService {
     private final StorageLocationService storageLocationService;
     private final LotLocationCorrectionService lotLocationCorrectionService;
     private final EntityManager entityManager;
+    private final CurrentUser currentUser;
 
     // ── Stock queries ──────────────────────────────────────────────────────────
 
@@ -106,11 +108,15 @@ public class InventoryService {
 
     @Transactional
     public MovementResponse registerEntry(EntryRequest req) {
+        return registerEntry(req, null, null);
+    }
+
+    /** Igual, dejando dicho qué documento lo originó (recepción, devolución). */
+    @Transactional
+    public MovementResponse registerEntry(EntryRequest req, MovementSourceType origen, UUID documentoId) {
         Product product = requireProduct(req.productId());
 
-        Warehouse warehouse = req.warehouseId() != null
-                ? warehouseRepository.findById(req.warehouseId()).orElse(null)
-                : null;
+        Warehouse warehouse = resolveToLocation(req.warehouseId());
 
         Lot lot = Lot.create(
                 product,
@@ -133,8 +139,9 @@ public class InventoryService {
                 req.quantity(), req.purchasePrice(),
                 prevAvg, product.getAverageCost(),
                 null, warehouse,
-                null, req.notes(), req.createdBy()
+                null, req.notes(), currentUser.resolve(req.createdBy())
         );
+        if (origen != null) movement.linkTo(origen, documentoId);
         movementRepository.save(movement);
 
         return MovementResponse.of(movement);
@@ -144,6 +151,12 @@ public class InventoryService {
 
     @Transactional
     public MovementResponse registerExit(ExitRequest req) {
+        return registerExit(req, null, null);
+    }
+
+    /** Igual, dejando dicho qué documento lo originó (venta, devolución a proveedor). */
+    @Transactional
+    public MovementResponse registerExit(ExitRequest req, MovementSourceType origen, UUID documentoId) {
         Product product = requireProduct(req.productId());
         Warehouse fromLocation = resolveFromLocation(req.fromLocationId());
 
@@ -156,8 +169,9 @@ public class InventoryService {
                 req.quantity(), null,
                 null, null,
                 fromLocation, null,
-                req.reason(), req.notes(), req.createdBy()
+                req.reason(), req.notes(), currentUser.resolve(req.createdBy())
         );
+        if (origen != null) movement.linkTo(origen, documentoId);
         movementRepository.save(movement);
         saveMovementLots(movement, consumptions);
 
@@ -180,7 +194,7 @@ public class InventoryService {
                 req.quantity(), null,
                 null, null,
                 fromLocation, null,
-                req.reason(), req.notes(), req.createdBy()
+                req.reason(), req.notes(), currentUser.resolve(req.createdBy())
         );
         movementRepository.save(movement);
         saveMovementLots(movement, consumptions);
@@ -192,6 +206,12 @@ public class InventoryService {
 
     @Transactional
     public MovementResponse registerAdjustment(AdjustmentRequest req) {
+        return registerAdjustment(req, null, null);
+    }
+
+    /** Igual, dejando dicho qué documento lo originó (conteo físico, anulación). */
+    @Transactional
+    public MovementResponse registerAdjustment(AdjustmentRequest req, MovementSourceType origen, UUID documentoId) {
         Product product = requireProduct(req.productId());
 
         Warehouse fromLocation = null;
@@ -203,9 +223,8 @@ public class InventoryService {
                 throw new InsufficientStockException(req.productId(), current, req.quantity());
             }
             fromLocation = resolveFromLocation(req.fromLocationId());
-        } else if (req.type() == MovementType.POSITIVE_ADJUSTMENT && req.toLocationId() != null) {
-            toLocation = warehouseRepository.findByIdAndDeletedAtIsNull(req.toLocationId())
-                    .orElseThrow(() -> new LocationNotFoundException(req.toLocationId()));
+        } else if (req.type() == MovementType.POSITIVE_ADJUSTMENT) {
+            toLocation = resolveToLocation(req.toLocationId());
         }
 
         BigDecimal prevAvg = null;
@@ -220,8 +239,9 @@ public class InventoryService {
                 req.quantity(), req.unitCost(),
                 prevAvg, prevAvg != null ? product.getAverageCost() : null,
                 fromLocation, toLocation,
-                req.reason(), req.notes(), req.createdBy()
+                req.reason(), req.notes(), currentUser.resolve(req.createdBy())
         );
+        if (origen != null) movement.linkTo(origen, documentoId);
         movementRepository.save(movement);
         return MovementResponse.of(movement);
     }
@@ -289,7 +309,7 @@ public class InventoryService {
 
         InventoryMovement movement = InventoryMovement.createTransfer(
                 product, req.quantity(), fromLocation, toLocation,
-                req.reason(), req.notes(), req.createdBy()
+                req.reason(), req.notes(), currentUser.resolve(req.createdBy())
         );
         movementRepository.save(movement);
         saveMovementLots(movement, consumptions);
@@ -403,6 +423,23 @@ public class InventoryService {
     }
 
     /** Resolve fromLocationId: explicit > default > null (falls back to global FIFO). */
+    /**
+     * Ubicación donde entra la mercancía.
+     *
+     * <p>Sin decir ubicación entra a la predeterminada, igual que
+     * {@link #resolveFromLocation} saca de ella. Si una entrada quedara sin
+     * ubicación mientras la salida sí la busca, el stock existiría en el total
+     * del producto pero no en la bodega, y la venta se caería con 422 por
+     * "stock insuficiente" teniendo el pescado en la nevera.
+     */
+    private Warehouse resolveToLocation(UUID toLocationId) {
+        if (toLocationId != null) {
+            return warehouseRepository.findByIdAndDeletedAtIsNull(toLocationId)
+                    .orElseThrow(() -> new LocationNotFoundException(toLocationId));
+        }
+        return storageLocationService.findDefault().orElse(null);
+    }
+
     private Warehouse resolveFromLocation(UUID fromLocationId) {
         if (fromLocationId != null) {
             return warehouseRepository.findByIdAndDeletedAtIsNull(fromLocationId)

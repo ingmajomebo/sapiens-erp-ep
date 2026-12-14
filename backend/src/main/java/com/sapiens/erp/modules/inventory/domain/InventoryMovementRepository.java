@@ -12,6 +12,34 @@ import java.util.UUID;
 
 public interface InventoryMovementRepository extends JpaRepository<InventoryMovement, UUID> {
 
+    /**
+     * Costo unitario al que salió un producto en una venta concreta.
+     * <p>Sirve para que una devolución reingrese al mismo costo al que salió:
+     * si entrara al costo de catálogo, cada devolución movería el valor del
+     * inventario sin que nadie hubiera comprado ni vendido nada.
+     */
+    @Query(value = """
+            SELECT SUM(ml.quantity * l.purchase_price) / NULLIF(SUM(ml.quantity), 0)
+            FROM inventory_movements m
+              JOIN movement_lots ml ON ml.movement_id = m.id
+              JOIN lots l           ON l.id = ml.lot_id
+            WHERE m.source_type = 'SALES_INVOICE'
+              AND m.source_id = :invoiceId
+              AND m.product_id = :productId
+            """, nativeQuery = true)
+    BigDecimal saleUnitCost(@Param("invoiceId") UUID invoiceId, @Param("productId") UUID productId);
+
+    /** Productos que hoy tienen existencia, para prellenar un conteo físico. */
+    @Query(value = """
+            SELECT m.product_id FROM inventory_movements m
+            GROUP BY m.product_id
+            HAVING SUM(CASE
+                         WHEN m.movement_type IN ('ENTRY','POSITIVE_ADJUSTMENT') THEN  m.quantity
+                         WHEN m.movement_type IN ('EXIT','WASTE','NEGATIVE_ADJUSTMENT') THEN -m.quantity
+                         ELSE 0 END) > 0
+            """, nativeQuery = true)
+    List<UUID> productIdsWithStock();
+
     /** Current stock for a product across all locations. */
     @Query("""
             SELECT COALESCE(SUM(
