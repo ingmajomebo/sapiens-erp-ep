@@ -32,12 +32,21 @@ interface AppStore {
   resetBrandColors: () => void
 }
 
+/** Lo que de verdad se guarda en el navegador (ver `partialize`). */
+type PersistedApp = {
+  theme: 'light' | 'dark'
+  lang: Lang
+  brandLogo: string | null
+  companyName: string
+  brandColors: BrandColors
+}
+
 export const useAppStore = create<AppStore>()(
   persist(
     (set) => ({
       page: 'dashboard',
       theme: 'light',
-      lang: 'en',
+      lang: 'es',
       drawerType: null,
       brandLogo: null,
       companyName: 'La Pescadería',
@@ -54,6 +63,20 @@ export const useAppStore = create<AppStore>()(
     }),
     {
       name: 'sapiens-erp-brand',
+      version: 1,
+      // La versión 0 arrancaba en inglés y guardaba ese idioma aunque nadie
+      // lo hubiera elegido: quien ya abrió el sistema lo tiene grabado y
+      // seguiría viéndolo en inglés por más que cambie el valor de arriba.
+      // Se corrige una sola vez. Quien de verdad prefiera otro idioma lo
+      // cambia en la barra superior y desde ahí sí queda guardado.
+      migrate: (persistido, version) => {
+        const estado = persistido as PersistedApp
+        // `version` llega indefinida en lo guardado antes de que la tienda
+        // llevara número de versión, que es justo el caso de quien ya venía
+        // usando el sistema. Comparar contra 0 a secas no lo alcanzaba.
+        if ((version ?? 0) < 1 && estado?.lang === 'en') return { ...estado, lang: 'es' }
+        return estado
+      },
       partialize: (s) => ({
         theme: s.theme,
         lang: s.lang,
