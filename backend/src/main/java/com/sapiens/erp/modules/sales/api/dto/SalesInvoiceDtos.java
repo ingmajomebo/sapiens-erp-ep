@@ -1,7 +1,10 @@
 package com.sapiens.erp.modules.sales.api.dto;
 
 import com.sapiens.erp.modules.sales.domain.*;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
@@ -23,6 +26,35 @@ public final class SalesInvoiceDtos {
             Integer creditTermDays,
             InvoicePaymentMethod paymentMethod
     ) {}
+
+    /** Devolución parcial: qué productos vuelven y por qué. */
+    public record CreditNoteRequest(
+            @NotBlank(message = "La novedad de la devolución es obligatoria") String reason,
+            /** Si la mercancía vuelve al inventario. Falso si llegó dañada. */
+            Boolean restock,
+            @NotEmpty(message = "La devolución debe tener al menos una línea")
+            List<@Valid CreditNoteLineRequest> lines
+    ) {}
+
+    public record CreditNoteLineRequest(
+            @NotNull java.util.UUID productId,
+            @NotNull @DecimalMin(value = "0", inclusive = false,
+                    message = "La cantidad devuelta debe ser mayor a cero") BigDecimal quantity
+    ) {}
+
+    public record CreditNoteLineResponse(
+            java.util.UUID productId,
+            String productName,
+            BigDecimal quantity,
+            BigDecimal unitPrice,
+            BigDecimal lineTotal
+    ) {
+        public static CreditNoteLineResponse from(CreditNoteLine l) {
+            return new CreditNoteLineResponse(
+                    l.getProduct() != null ? l.getProduct().getId() : null,
+                    l.getDescription(), l.getQuantity(), l.getUnitPrice(), l.getLineTotal());
+        }
+    }
 
     public record PaymentRequest(
             @NotNull @DecimalMin(value = "0", inclusive = false,
@@ -121,11 +153,17 @@ public final class SalesInvoiceDtos {
             String invoiceNumber,
             String reason,
             BigDecimal total,
-            Instant issuedAt
+            Instant issuedAt,
+            String kind,
+            boolean restocked,
+            String createdBy,
+            List<CreditNoteLineResponse> lines
     ) {
         public static CreditNoteResponse from(CreditNote n) {
             return new CreditNoteResponse(n.getId(), n.getNoteNumber(),
-                    n.getInvoice().getInvoiceNumber(), n.getReason(), n.getTotal(), n.getIssuedAt());
+                    n.getInvoice().getInvoiceNumber(), n.getReason(), n.getTotal(), n.getIssuedAt(),
+                    n.getKind().name(), n.isRestocked(), n.getCreatedBy(),
+                    n.getLines().stream().map(CreditNoteLineResponse::from).toList());
         }
     }
 

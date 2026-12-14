@@ -86,6 +86,14 @@ export interface InvoiceHistoryDto {
   changedAt: string
 }
 
+export interface CreditNoteLineDto {
+  productId: string | null
+  productName: string
+  quantity: number
+  unitPrice: number
+  lineTotal: number
+}
+
 export interface CreditNoteDto {
   id: string
   noteNumber: string
@@ -93,6 +101,18 @@ export interface CreditNoteDto {
   reason: string
   total: number
   issuedAt: string
+  /** TOTAL es la anulación de la factura; PARTIAL, una devolución de líneas. */
+  kind: 'TOTAL' | 'PARTIAL'
+  restocked: boolean
+  createdBy: string | null
+  lines: CreditNoteLineDto[]
+}
+
+/** Devolución parcial: qué productos vuelven y si reingresan al inventario. */
+export interface CreditNoteRequestDto {
+  reason: string
+  restock?: boolean
+  lines: { productId: string; quantity: number }[]
 }
 
 export interface InvoiceDetailDto {
@@ -250,6 +270,11 @@ export const salesInvoiceApi = {
   downloadPdf: async (id: string, fileName: string): Promise<void> => {
     const { data } = await client.get(`/sales-invoices/${id}/pdf`, { responseType: 'blob' })
     triggerDownload(data, fileName)
+  },
+
+  issueCreditNote: async (invoiceId: string, dto: CreditNoteRequestDto): Promise<CreditNoteDto> => {
+    const { data } = await client.post(`/sales-invoices/${invoiceId}/credit-notes`, dto)
+    return data
   },
 
   downloadCreditNotePdf: async (noteId: string, fileName: string): Promise<void> => {

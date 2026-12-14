@@ -85,6 +85,23 @@ public class AccountsReceivable {
         recompute(paid.subtract(amount).max(BigDecimal.ZERO));
     }
 
+    /**
+     * Nota crédito: baja el valor que el cliente debe. No es un abono —no
+     * entró plata— así que reduce el total, no lo pagado; si no, el reporte
+     * de cobros del día contaría dinero que nadie recibió.
+     */
+    public void applyCredit(BigDecimal amount) {
+        if (status == ReceivableStatus.CANCELLED) {
+            throw new IllegalStateException("La CxC está cancelada (factura anulada)");
+        }
+        if (amount.compareTo(pending) > 0) {
+            throw new IllegalArgumentException(
+                    "La nota crédito de " + amount + " supera el saldo pendiente de " + pending);
+        }
+        this.total = total.subtract(amount);
+        recompute(paid);
+    }
+
     public void cancelForVoidedInvoice() {
         this.status = ReceivableStatus.CANCELLED;
     }

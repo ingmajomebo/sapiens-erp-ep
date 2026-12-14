@@ -8,6 +8,8 @@ import { Drawer } from './shared/Drawer'
 import { Dashboard } from './features/dashboard/Dashboard'
 import { Inventory } from './features/inventory/Inventory'
 import { Transformations } from './features/inventory/Transformations'
+import Reports from './features/reports/Reports'
+import Stocktakes from './features/inventory/Stocktakes'
 import { Purchases } from './features/purchases/Purchases'
 import { Sales } from './features/sales/Sales'
 import { PublicOrderPage } from './features/sales/PublicOrderPage'
@@ -40,6 +42,8 @@ function PageContent() {
   switch (page) {
     case 'dashboard':   return <Dashboard />
     case 'inventory':   return <Inventory />
+    case 'reports':     return <Reports />
+    case 'stocktakes':  return <Stocktakes />
     case 'transformations': return <Transformations />
     case 'purchases':   return <Purchases />
     case 'sales':       return <Sales />

@@ -4,6 +4,8 @@ import com.sapiens.erp.modules.identity.domain.UserRepository;
 import com.sapiens.erp.modules.inventory.api.dto.AdjustmentRequest;
 import com.sapiens.erp.modules.inventory.api.dto.ExitRequest;
 import com.sapiens.erp.modules.inventory.application.InventoryService;
+import com.sapiens.erp.modules.inventory.domain.MovementSourceType;
+import com.sapiens.erp.modules.finance.domain.ReceivableStatus;
 import com.sapiens.erp.modules.inventory.domain.MovementType;
 import com.sapiens.erp.modules.sales.api.dto.SalesInvoiceDtos.*;
 import com.sapiens.erp.shared.api.PagedResponse;
@@ -38,6 +40,7 @@ import java.util.UUID;
  * Todo cambio de estado queda en el historial con usuario y motivo.
  */
 @Service
+@lombok.extern.slf4j.Slf4j
 @RequiredArgsConstructor
 public class SalesInvoiceService {
 
@@ -49,6 +52,8 @@ public class SalesInvoiceService {
     private final UserRepository userRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final InventoryService inventoryService;
+    private final com.sapiens.erp.modules.inventory.domain.InventoryMovementRepository movementRepository;
+    private final com.sapiens.erp.modules.finance.domain.AccountsReceivableRepository receivableRepository;
 
     // ── Consultas ─────────────────────────────────────────────────────────────
 
@@ -310,6 +315,104 @@ public class SalesInvoiceService {
         }
     }
 
+
+    // ── Devolución parcial del cliente ────────────────────────────────────────
+
+    /**
+     * Nota crédito por una devolución parcial.
+     *
+     * <p>Antes, devolver 2 de 10 kilos obligaba a anular la factura completa y
+     * volver a facturar. Aquí la factura queda intacta —es un documento fiscal,
+     * no se reescribe— y la nota crédito baja lo que el cliente debe.
+     *
+     * <p>Si la mercancía vuelve al inventario se repone con un ajuste positivo;
+     * si llegó dañada se deja fuera, porque reingresarla haría creer que hay
+     * pescado vendible que no existe.
+     */
+    @Transactional
+    public CreditNoteResponse issueCreditNote(UUID invoiceId, CreditNoteRequest req) {
+        SalesInvoice inv = findActive(invoiceId);
+
+        if (inv.getStatus() == SalesInvoiceStatus.DRAFT) {
+            throw new IllegalStateException(
+                    "La factura todavía es un borrador: para deshacerla, elimínela o emítala primero");
+        }
+        if (inv.getStatus() == SalesInvoiceStatus.CANCELLED) {
+            throw new IllegalStateException("La factura " + inv.getInvoiceNumber() + " está anulada");
+        }
+
+        // Lo facturado y lo ya devuelto, por producto.
+        Map<UUID, BigDecimal> facturado = new HashMap<>();
+        Map<UUID, SalesInvoiceLine> lineaDe = new HashMap<>();
+        for (SalesInvoiceLine l : inv.getLines()) {
+            if (l.getDeletedAt() != null || l.getProduct() == null) continue;
+            facturado.merge(l.getProduct().getId(), l.getQuantity(), BigDecimal::add);
+            lineaDe.putIfAbsent(l.getProduct().getId(), l);
+        }
+        Map<UUID, BigDecimal> devuelto = new HashMap<>();
+        for (Object[] row : creditNoteRepository.creditedQuantitiesByProduct(invoiceId)) {
+            if (row[0] != null) devuelto.put((UUID) row[0], (BigDecimal) row[1]);
+        }
+
+        boolean reingresa = !Boolean.FALSE.equals(req.restock());
+        CreditNote nota = CreditNote.partial(nextNoteNumber(), inv, req.reason().trim(),
+                reingresa, currentPrincipal());
+
+        for (CreditNoteLineRequest lr : req.lines()) {
+            SalesInvoiceLine original = lineaDe.get(lr.productId());
+            if (original == null) {
+                throw new IllegalArgumentException(
+                        "El producto devuelto no está en la factura " + inv.getInvoiceNumber());
+            }
+            BigDecimal disponible = facturado.get(lr.productId())
+                    .subtract(devuelto.getOrDefault(lr.productId(), BigDecimal.ZERO));
+            if (lr.quantity().compareTo(disponible) > 0) {
+                throw new IllegalArgumentException(
+                        "De «" + original.getDescription() + "» solo quedan "
+                        + disponible.stripTrailingZeros().toPlainString()
+                        + " por devolver; se pidieron "
+                        + lr.quantity().stripTrailingZeros().toPlainString());
+            }
+            nota.addLine(CreditNoteLine.of(nota, original.getProduct(),
+                    original.getDescription(), lr.quantity(), original.getUnitPrice()));
+        }
+
+        creditNoteRepository.save(nota);
+
+        if (reingresa) {
+            String principal = currentPrincipal();
+            for (CreditNoteLine l : nota.getLines()) {
+                if (l.getProduct() == null || !l.getProduct().isInventoryTrackingEnabled()) continue;
+                // Reingresa al costo al que salió, no al de catálogo.
+                BigDecimal costoSalida = movementRepository.saleUnitCost(invoiceId, l.getProduct().getId());
+                inventoryService.registerAdjustment(new AdjustmentRequest(
+                        l.getProduct().getId(), MovementType.POSITIVE_ADJUSTMENT, l.getQuantity(),
+                        costoSalida, null, null,
+                        "Devolución " + nota.getNoteNumber() + " de la factura "
+                            + inv.getInvoiceNumber() + ": " + nota.getReason(),
+                        null, principal
+                ), MovementSourceType.CUSTOMER_RETURN, nota.getId());
+            }
+        }
+
+        // La cartera baja por el valor devuelto; no entró plata, así que no es un abono.
+        receivableRepository.findByInvoiceId(invoiceId)
+                .filter(ar -> ar.getStatus() != ReceivableStatus.CANCELLED)
+                .ifPresent(ar -> {
+                    ar.applyCredit(nota.getTotal());
+                    receivableRepository.save(ar);
+                });
+
+        recordHistory(inv, inv.getStatus(), inv.getStatus(),
+                "Nota crédito " + nota.getNoteNumber() + " por " + nota.getTotal()
+                    + ": " + nota.getReason());
+
+        log.info("Nota crédito {} sobre {} por {} ({})", nota.getNoteNumber(),
+                inv.getInvoiceNumber(), nota.getTotal(),
+                reingresa ? "reingresa al inventario" : "no reingresa");
+        return CreditNoteResponse.from(nota);
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private Map<UUID, BigDecimal> paidSums(List<SalesInvoice> invoices) {
@@ -339,7 +442,8 @@ public class SalesInvoiceService {
             if (product == null || !product.isInventoryTrackingEnabled()) continue;
             inventoryService.registerExit(new ExitRequest(
                     product.getId(), line.getQuantity(), null,
-                    "Venta " + inv.getInvoiceNumber(), null, principal));
+                    "Venta " + inv.getInvoiceNumber(), null, principal),
+                    MovementSourceType.SALES_INVOICE, inv.getId());
         }
     }
 
@@ -353,7 +457,8 @@ public class SalesInvoiceService {
             inventoryService.registerAdjustment(new AdjustmentRequest(
                     product.getId(), MovementType.POSITIVE_ADJUSTMENT, line.getQuantity(),
                     null, null, null,
-                    "Anulación venta " + inv.getInvoiceNumber() + ": " + reason, null, principal));
+                    "Anulación venta " + inv.getInvoiceNumber() + ": " + reason, null, principal),
+                    MovementSourceType.SALES_INVOICE_CANCELLATION, inv.getId());
         }
     }
 

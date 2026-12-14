@@ -19,6 +19,16 @@ public interface CreditNoteRepository extends JpaRepository<CreditNote, UUID> {
 
     Optional<CreditNote> findByIdAndDeletedAtIsNull(UUID id);
 
+    /** Cuánto se ha devuelto ya de cada producto de una factura. */
+    @Query("""
+        SELECT l.product.id, COALESCE(SUM(l.quantity), 0)
+        FROM CreditNoteLine l
+        WHERE l.creditNote.invoice.id = :invoiceId
+          AND l.creditNote.deletedAt IS NULL
+        GROUP BY l.product.id
+        """)
+    List<Object[]> creditedQuantitiesByProduct(@Param("invoiceId") UUID invoiceId);
+
     @Query(value = "SELECT nextval('credit_note_number_seq')", nativeQuery = true)
     long nextNoteNumberValue();
 }

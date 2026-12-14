@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAppStore } from '../../store/useAppStore'
 import { translations } from '../../i18n/translations'
+import { PurchaseReturns } from '../procurement/PurchaseReturns'
 import {
   Card, KpiCard, CardHeader, Tile, StatusChip,
   PrimaryBtn, GhostBtn, FilterSelect, Select, PaginationFooter,
@@ -1054,7 +1055,7 @@ export function Purchases() {
   const { lang, openDrawer } = useAppStore()
   const t = translations[lang]
   const queryClient = useQueryClient()
-  const [activeTab, setActiveTab] = useState<'orders' | 'suppliers'>('orders')
+  const [activeTab, setActiveTab] = useState<'orders' | 'suppliers' | 'returns'>('orders')
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null)
   const [editingSupplier, setEditingSupplier] = useState<SupplierDto | null>(null)
   const [orderSearch, setOrderSearch] = useState('')
@@ -1137,12 +1138,19 @@ export function Purchases() {
           <button style={tabStyle(activeTab === 'suppliers')} onClick={() => setActiveTab('suppliers')}>
             {t.tab_suppliers}
           </button>
+          <button style={tabStyle(activeTab === 'returns')} onClick={() => setActiveTab('returns')}>
+            Devoluciones
+          </button>
         </div>
 
-        <PrimaryBtn onClick={() => openDrawer(activeTab === 'suppliers' ? 'supplier' : 'po')}>
-          + {activeTab === 'suppliers' ? t.btn_new_supplier : t.btn_new_po}
-        </PrimaryBtn>
+        {activeTab !== 'returns' && (
+          <PrimaryBtn onClick={() => openDrawer(activeTab === 'suppliers' ? 'supplier' : 'po')}>
+            + {activeTab === 'suppliers' ? t.btn_new_supplier : t.btn_new_po}
+          </PrimaryBtn>
+        )}
       </div>
+
+      {activeTab === 'returns' && <PurchaseReturns />}
 
       {/* Orders tab */}
       {activeTab === 'orders' && (

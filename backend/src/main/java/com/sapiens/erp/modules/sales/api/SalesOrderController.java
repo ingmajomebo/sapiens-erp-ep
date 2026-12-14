@@ -161,6 +161,15 @@ public class SalesOrderController {
 
     // ── PDF (representación gráfica) ──────────────────────────────────────────
 
+    /** Devolución parcial: baja lo que el cliente debe sin anular la factura. */
+    @PostMapping("/sales-invoices/{id}/credit-notes")
+    @PreAuthorize("hasAuthority('SALES_CREDIT_NOTE')")
+    public ResponseEntity<CreditNoteResponse> issueCreditNote(
+            @PathVariable UUID id, @Valid @RequestBody CreditNoteRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(invoiceService.issueCreditNote(id, request));
+    }
+
     @GetMapping("/sales-invoices/{id}/pdf")
     public ResponseEntity<byte[]> invoicePdf(@PathVariable UUID id) {
         byte[] pdf = pdfService.invoicePdf(id);

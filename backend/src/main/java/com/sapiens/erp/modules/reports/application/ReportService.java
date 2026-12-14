@@ -1,0 +1,340 @@
+package com.sapiens.erp.modules.reports.application;
+
+import com.sapiens.erp.modules.reports.api.dto.ReportDtos.*;
+import jakarta.persistence.EntityManager;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Reportes transversales, solo lectura.
+ *
+ * <p>Las cifras se agregan en la base, no en el navegador: el panel traía mil
+ * facturas y quinientos productos para sumarlos en el cliente, y eso deja de
+ * funcionar al año de operación.
+ *
+ * <p>El costo de lo vendido sale de los lotes que realmente consumió cada
+ * salida ({@code movement_lots}), no de un costo promedio: es el costo FIFO
+ * exacto de esa venta.
+ */
+@Service
+@RequiredArgsConstructor
+public class ReportService {
+
+    private final EntityManager em;
+
+    /** La pescadería está en Colombia; «el día de hoy» no es el día UTC. */
+    @Value("${app.business.zone:America/Bogota}")
+    private String businessZone;
+
+    private ZoneId zone() {
+        return ZoneId.of(businessZone);
+    }
+
+    private Instant startOf(LocalDate d) { return d.atStartOfDay(zone()).toInstant(); }
+    private Instant endOf(LocalDate d)   { return d.plusDays(1).atStartOfDay(zone()).toInstant(); }
+
+    private static BigDecimal money(Object o) {
+        if (o == null) return BigDecimal.ZERO;
+        return ((Number) o).doubleValue() == 0
+                ? BigDecimal.ZERO
+                : new BigDecimal(o.toString()).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal pct(BigDecimal parte, BigDecimal total) {
+        if (total == null || total.signum() == 0) return BigDecimal.ZERO;
+        return parte.multiply(BigDecimal.valueOf(100))
+                .divide(total, 2, RoundingMode.HALF_UP);
+    }
+
+    private Object scalar(String sql, Object... params) {
+        var q = em.createNativeQuery(sql);
+        for (int i = 0; i < params.length; i++) q.setParameter(i + 1, params[i]);
+        return q.getSingleResult();
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Object[]> rows(String sql, Object... params) {
+        var q = em.createNativeQuery(sql);
+        for (int i = 0; i < params.length; i++) q.setParameter(i + 1, params[i]);
+        return q.getResultList();
+    }
+
+    // ── Resumen ejecutivo del día ─────────────────────────────────────────────
+
+    @Transactional(readOnly = true)
+    public DailySummary dailySummary(LocalDate date) {
+        Instant desde = startOf(date), hasta = endOf(date);
+
+        Object[] ventas = (Object[]) scalar("""
+                SELECT COALESCE(SUM(i.total), 0), COUNT(*)
+                FROM sales_invoices i
+                WHERE i.deleted_at IS NULL
+                  AND i.status <> 'CANCELLED'
+                  AND i.issued_at >= ?1 AND i.issued_at < ?2
+                """, desde, hasta);
+        BigDecimal salesTotal = money(ventas[0]);
+        long salesCount = ((Number) ventas[1]).longValue();
+
+        BigDecimal salesCost = money(scalar("""
+                SELECT COALESCE(SUM(ml.quantity * l.purchase_price), 0)
+                FROM inventory_movements m
+                  JOIN movement_lots ml ON ml.movement_id = m.id
+                  JOIN lots l           ON l.id = ml.lot_id
+                WHERE m.source_type = 'SALES_INVOICE'
+                  AND m.created_at >= ?1 AND m.created_at < ?2
+                """, desde, hasta));
+
+        // Devoluciones de clientes: bajan la venta y devuelven su costo al inventario.
+        BigDecimal returnsTotal = money(scalar("""
+                SELECT COALESCE(SUM(n.total), 0)
+                FROM credit_notes n
+                WHERE n.deleted_at IS NULL
+                  AND n.issued_at >= ?1 AND n.issued_at < ?2
+                """, desde, hasta));
+
+        BigDecimal returnedCost = money(scalar("""
+                SELECT COALESCE(SUM(m.quantity * COALESCE(m.unit_cost, 0)), 0)
+                FROM inventory_movements m
+                WHERE m.source_type = 'CUSTOMER_RETURN'
+                  AND m.created_at >= ?1 AND m.created_at < ?2
+                """, desde, hasta));
+
+        Object[] merma = (Object[]) scalar("""
+                SELECT COALESCE(SUM(ml.quantity * l.purchase_price), 0),
+                       COALESCE(SUM(ml.quantity), 0)
+                FROM inventory_movements m
+                  JOIN movement_lots ml ON ml.movement_id = m.id
+                  JOIN lots l           ON l.id = ml.lot_id
+                WHERE m.movement_type = 'WASTE'
+                  AND m.created_at >= ?1 AND m.created_at < ?2
+                """, desde, hasta);
+
+        BigDecimal compras = money(scalar("""
+                SELECT COALESCE(SUM(m.quantity * COALESCE(m.unit_cost, 0)), 0)
+                FROM inventory_movements m
+                WHERE m.source_type = 'PURCHASE_RECEIPT'
+                  AND m.created_at >= ?1 AND m.created_at < ?2
+                """, desde, hasta));
+
+        BigDecimal cobrado = money(scalar("""
+                SELECT COALESCE(SUM(p.amount), 0)
+                FROM sales_invoice_payments p
+                WHERE p.deleted_at IS NULL AND p.paid_on = ?1
+                """, date));
+
+        BigDecimal pagosProveedor = money(scalar("""
+                SELECT COALESCE(SUM(sp.amount), 0)
+                FROM supplier_payments sp
+                WHERE sp.payment_date = ?1
+                """, date));
+
+        List<Rubro> gastos = new ArrayList<>();
+        BigDecimal gastoTotal = BigDecimal.ZERO;
+        for (Object[] r : rows("""
+                SELECT e.category, COALESCE(SUM(e.amount), 0)
+                FROM expenses e
+                WHERE e.deleted_at IS NULL AND e.expense_date = ?1
+                GROUP BY e.category
+                ORDER BY 2 DESC
+                """, date)) {
+            BigDecimal monto = money(r[1]);
+            gastos.add(new Rubro((String) r[0], monto));
+            gastoTotal = gastoTotal.add(monto);
+        }
+
+        // El margen se mide sobre lo que quedó vendido: si el cliente devolvió
+        // tres kilos, ni ese ingreso ni ese costo son del día.
+        BigDecimal netSales = salesTotal.subtract(returnsTotal);
+        BigDecimal netCost = salesCost.subtract(returnedCost).max(BigDecimal.ZERO);
+        BigDecimal margen = netSales.subtract(netCost);
+        BigDecimal ticket = salesCount == 0 ? BigDecimal.ZERO
+                : salesTotal.divide(BigDecimal.valueOf(salesCount), 2, RoundingMode.HALF_UP);
+
+        return new DailySummary(
+                date,
+                salesTotal, salesCount, returnsTotal, netSales, netCost, margen,
+                pct(margen, netSales), ticket,
+                cobrado, pagosProveedor, gastoTotal, gastos,
+                compras, money(merma[0]), money(merma[1]),
+                margen.subtract(gastoTotal)
+        );
+    }
+
+    // ── Valorización del inventario ───────────────────────────────────────────
+
+    /**
+     * La cantidad es la oficial del sistema (suma de movimientos, ADR-004). El
+     * costo unitario es el promedio ponderado de los lotes que quedan; si un
+     * producto no tiene lotes vivos se usa su costo de compra de catálogo.
+     */
+    @Transactional(readOnly = true)
+    public InventoryValuation inventoryValuation() {
+        List<ValuationLine> lines = new ArrayList<>();
+        BigDecimal totalValor = BigDecimal.ZERO, totalCant = BigDecimal.ZERO;
+
+        for (Object[] r : rows("""
+                WITH stock AS (
+                    SELECT m.product_id,
+                           SUM(CASE
+                                 WHEN m.movement_type IN ('ENTRY','POSITIVE_ADJUSTMENT') THEN  m.quantity
+                                 WHEN m.movement_type IN ('EXIT','WASTE','NEGATIVE_ADJUSTMENT') THEN -m.quantity
+                                 ELSE 0 END) AS qty
+                    FROM inventory_movements m
+                    GROUP BY m.product_id
+                ),
+                costo AS (
+                    SELECT l.product_id,
+                           SUM(disp.restante * l.purchase_price) AS valor_lotes,
+                           SUM(disp.restante)                    AS cant_lotes
+                    FROM lots l
+                      JOIN LATERAL (
+                        SELECT l.quantity - COALESCE(
+                                 (SELECT SUM(ml.quantity) FROM movement_lots ml WHERE ml.lot_id = l.id), 0
+                               ) AS restante
+                      ) disp ON TRUE
+                    WHERE disp.restante > 0
+                    GROUP BY l.product_id
+                )
+                SELECT p.id, p.name, p.sku, p.unit_of_measure, c.name,
+                       COALESCE(s.qty, 0),
+                       CASE WHEN COALESCE(co.cant_lotes, 0) > 0
+                            THEN co.valor_lotes / co.cant_lotes
+                            ELSE COALESCE(p.purchase_cost, 0) END
+                FROM products p
+                  LEFT JOIN categories c ON c.id = p.category_id
+                  LEFT JOIN stock s      ON s.product_id = p.id
+                  LEFT JOIN costo co     ON co.product_id = p.id
+                WHERE p.deleted_at IS NULL
+                  AND p.inventory_tracking_enabled = TRUE
+                  AND COALESCE(s.qty, 0) > 0
+                ORDER BY p.name
+                """)) {
+            BigDecimal cant = money(r[5]);
+            BigDecimal costo = money(r[6]);
+            BigDecimal valor = cant.multiply(costo).setScale(2, RoundingMode.HALF_UP);
+            lines.add(new ValuationLine((UUID) r[0], (String) r[1], (String) r[2],
+                    (String) r[3], (String) r[4], cant, costo, valor));
+            totalValor = totalValor.add(valor);
+            totalCant = totalCant.add(cant);
+        }
+        return new InventoryValuation(totalValor, totalCant, lines.size(), lines);
+    }
+
+    // ── Rentabilidad por producto ─────────────────────────────────────────────
+
+    @Transactional(readOnly = true)
+    public ProductProfitability productProfitability(LocalDate from, LocalDate to) {
+        Instant desde = startOf(from), hasta = endOf(to);
+        List<ProfitabilityLine> lines = new ArrayList<>();
+        BigDecimal tIngreso = BigDecimal.ZERO, tCosto = BigDecimal.ZERO;
+
+        for (Object[] r : rows("""
+                WITH vendido AS (
+                    SELECT il.product_id,
+                           SUM(il.quantity)   AS cantidad,
+                           SUM(il.line_total) AS ingreso
+                    FROM sales_invoice_lines il
+                      JOIN sales_invoices i ON i.id = il.invoice_id
+                    WHERE il.deleted_at IS NULL
+                      AND i.deleted_at IS NULL
+                      AND i.status <> 'CANCELLED'
+                      AND i.issued_at >= ?1 AND i.issued_at < ?2
+                    GROUP BY il.product_id
+                ),
+                costeado AS (
+                    SELECT m.product_id,
+                           SUM(ml.quantity * l.purchase_price) AS costo
+                    FROM inventory_movements m
+                      JOIN movement_lots ml ON ml.movement_id = m.id
+                      JOIN lots l           ON l.id = ml.lot_id
+                    WHERE m.source_type = 'SALES_INVOICE'
+                      AND m.created_at >= ?1 AND m.created_at < ?2
+                    GROUP BY m.product_id
+                ),
+                -- Lo devuelto por clientes no se vendió: ni su ingreso ni su costo cuentan.
+                devuelto AS (
+                    SELECT nl.product_id,
+                           SUM(nl.quantity)   AS cantidad,
+                           SUM(nl.line_total) AS ingreso
+                    FROM credit_note_lines nl
+                      JOIN credit_notes n ON n.id = nl.credit_note_id
+                    WHERE n.deleted_at IS NULL
+                      AND n.issued_at >= ?1 AND n.issued_at < ?2
+                    GROUP BY nl.product_id
+                ),
+                devuelto_costo AS (
+                    SELECT m.product_id,
+                           SUM(m.quantity * COALESCE(m.unit_cost, 0)) AS costo
+                    FROM inventory_movements m
+                    WHERE m.source_type = 'CUSTOMER_RETURN'
+                      AND m.created_at >= ?1 AND m.created_at < ?2
+                    GROUP BY m.product_id
+                )
+                SELECT p.id, p.name, p.sku, p.unit_of_measure,
+                       COALESCE(v.cantidad, 0) - COALESCE(d.cantidad, 0),
+                       COALESCE(v.ingreso, 0)  - COALESCE(d.ingreso, 0),
+                       GREATEST(COALESCE(c.costo, 0) - COALESCE(dc.costo, 0), 0)
+                FROM vendido v
+                  JOIN products p ON p.id = v.product_id
+                  LEFT JOIN costeado c       ON c.product_id  = v.product_id
+                  LEFT JOIN devuelto d       ON d.product_id  = v.product_id
+                  LEFT JOIN devuelto_costo dc ON dc.product_id = v.product_id
+                ORDER BY (COALESCE(v.ingreso, 0) - COALESCE(d.ingreso, 0))
+                       - GREATEST(COALESCE(c.costo, 0) - COALESCE(dc.costo, 0), 0) DESC
+                """, desde, hasta)) {
+            BigDecimal ingreso = money(r[5]), costo = money(r[6]);
+            BigDecimal margen = ingreso.subtract(costo);
+            lines.add(new ProfitabilityLine((UUID) r[0], (String) r[1], (String) r[2], (String) r[3],
+                    money(r[4]), ingreso, costo, margen, pct(margen, ingreso)));
+            tIngreso = tIngreso.add(ingreso);
+            tCosto = tCosto.add(costo);
+        }
+        BigDecimal tMargen = tIngreso.subtract(tCosto);
+        return new ProductProfitability(from, to, tIngreso, tCosto, tMargen, pct(tMargen, tIngreso), lines);
+    }
+
+    // ── Productos bajo el mínimo ──────────────────────────────────────────────
+
+    @Transactional(readOnly = true)
+    public List<LowStockLine> lowStock() {
+        List<LowStockLine> lines = new ArrayList<>();
+        for (Object[] r : rows("""
+                WITH stock AS (
+                    SELECT m.product_id,
+                           SUM(CASE
+                                 WHEN m.movement_type IN ('ENTRY','POSITIVE_ADJUSTMENT') THEN  m.quantity
+                                 WHEN m.movement_type IN ('EXIT','WASTE','NEGATIVE_ADJUSTMENT') THEN -m.quantity
+                                 ELSE 0 END) AS qty
+                    FROM inventory_movements m
+                    GROUP BY m.product_id
+                )
+                SELECT p.id, p.name, p.sku, p.unit_of_measure, c.name,
+                       COALESCE(s.qty, 0), p.minimum_stock
+                FROM products p
+                  LEFT JOIN categories c ON c.id = p.category_id
+                  LEFT JOIN stock s      ON s.product_id = p.id
+                WHERE p.deleted_at IS NULL
+                  AND p.active = TRUE
+                  AND p.inventory_tracking_enabled = TRUE
+                  AND p.minimum_stock > 0
+                  AND COALESCE(s.qty, 0) < p.minimum_stock
+                ORDER BY (COALESCE(s.qty, 0) / NULLIF(p.minimum_stock, 0)) ASC, p.name
+                """)) {
+            BigDecimal actual = money(r[5]), minimo = money(r[6]);
+            lines.add(new LowStockLine((UUID) r[0], (String) r[1], (String) r[2], (String) r[3], (String) r[4],
+                    actual, minimo, minimo.subtract(actual), actual.signum() <= 0));
+        }
+        return lines;
+    }
+}

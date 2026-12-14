@@ -97,6 +97,167 @@ function CancelInvoiceModal({ invoice, onClose }: { invoice: SalesInvoiceDto; on
   )
 }
 
+
+// ─── Modal: devolución parcial (nota crédito sin anular la factura) ───────────
+
+function CreditNoteModal({ invoice, onClose }: { invoice: SalesInvoiceDto; onClose: () => void }) {
+  const qc = useQueryClient()
+  const [reason, setReason] = useState('')
+  const [restock, setRestock] = useState(true)
+  const [cantidades, setCantidades] = useState<Record<string, string>>({})
+
+  const { data: detalle, isLoading } = useQuery({
+    queryKey: ['sales-invoice', invoice.id],
+    queryFn: () => salesInvoiceApi.detail(invoice.id),
+  })
+
+  // Lo ya devuelto en notas anteriores: no se puede devolver dos veces lo mismo.
+  const yaDevuelto: Record<string, number> = {}
+  for (const nota of detalle?.creditNotes ?? []) {
+    for (const l of nota.lines ?? []) {
+      if (l.productId) yaDevuelto[l.productId] = (yaDevuelto[l.productId] ?? 0) + l.quantity
+    }
+  }
+
+  const lineas = (detalle?.lines ?? [])
+    .filter(l => l.productId)
+    .map(l => ({
+      productId: l.productId as string,
+      descripcion: l.description,
+      unitPrice: l.unitPrice,
+      disponible: l.quantity - (yaDevuelto[l.productId as string] ?? 0),
+    }))
+    .filter(l => l.disponible > 0)
+
+  const total = lineas.reduce((acc, l) => {
+    const n = Number((cantidades[l.productId] ?? '').replace(',', '.'))
+    return acc + (Number.isFinite(n) && n > 0 ? n * l.unitPrice : 0)
+  }, 0)
+
+  const seleccionadas = lineas
+    .map(l => ({ productId: l.productId, quantity: Number((cantidades[l.productId] ?? '').replace(',', '.')) }))
+    .filter(l => Number.isFinite(l.quantity) && l.quantity > 0)
+
+  const emitir = useMutation({
+    mutationFn: () => salesInvoiceApi.issueCreditNote(invoice.id, {
+      reason: reason.trim(), restock, lines: seleccionadas,
+    }),
+    onSuccess: nota => {
+      invalidarVentas(qc)
+      qc.invalidateQueries({ queryKey: ['inventory-stock'] })
+      qc.invalidateQueries({ queryKey: ['receivables'] })
+      qc.invalidateQueries({ queryKey: ['reports'] })
+      toast(`Nota crédito ${nota.noteNumber} por ${formatCOP(nota.total)}`, 'success')
+      onClose()
+    },
+    onError: (e: unknown) => {
+      const msg = (e as { response?: { data?: { message?: string } } })?.response?.data?.message
+      toast(msg ?? 'No se pudo registrar la devolución', 'error')
+    },
+  })
+
+  const excede = lineas.some(l => {
+    const n = Number((cantidades[l.productId] ?? '').replace(',', '.'))
+    return Number.isFinite(n) && n > l.disponible
+  })
+
+  return (
+    <div style={overlay} onClick={onClose}>
+      <div style={{ ...modalBox, maxWidth: 560 }} onClick={e => e.stopPropagation()}>
+        <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 6 }}>
+          Devolución de la factura {invoice.invoiceNumber}
+        </div>
+        <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 14 }}>
+          {invoice.customerName} · la factura no se anula, solo baja lo que debe
+        </div>
+
+        {isLoading && <div style={{ color: 'var(--muted)', fontSize: 13 }}>Cargando la factura…</div>}
+
+        {!isLoading && lineas.length === 0 && (
+          <div style={{ color: 'var(--muted)', fontSize: 13 }}>
+            Ya se devolvió todo lo de esta factura.
+          </div>
+        )}
+
+        {lineas.length > 0 && (
+          <table style={tableStyle}>
+            <thead>
+              <tr>
+                <th style={thStyle}>Producto</th>
+                <th style={{ ...thStyle, textAlign: 'right' }}>Puede devolver</th>
+                <th style={{ ...thStyle, textAlign: 'right', width: 120 }}>Devuelve</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lineas.map(l => {
+                const n = Number((cantidades[l.productId] ?? '').replace(',', '.'))
+                const malo = Number.isFinite(n) && n > l.disponible
+                return (
+                  <tr key={l.productId}>
+                    <td style={tdStyle}>{l.descripcion}</td>
+                    <td style={{ ...tdStyle, textAlign: 'right', color: 'var(--muted)' }}>
+                      {l.disponible}
+                    </td>
+                    <td style={{ ...tdStyle, textAlign: 'right' }}>
+                      <input
+                        type="number" min={0} max={l.disponible} step="0.001"
+                        value={cantidades[l.productId] ?? ''}
+                        aria-label={`Cantidad devuelta de ${l.descripcion}`}
+                        onChange={e => setCantidades(c => ({ ...c, [l.productId]: e.target.value }))}
+                        style={{
+                          ...inputStyle, width: 90, textAlign: 'right', padding: '5px 8px',
+                          borderColor: malo ? 'var(--neg)' : undefined,
+                        }}
+                      />
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        )}
+
+        {lineas.length > 0 && (
+          <>
+            <label style={{ display: 'flex', gap: 9, alignItems: 'flex-start', margin: '14px 0', cursor: 'pointer' }}>
+              <input type="checkbox" checked={restock} style={{ marginTop: 3 }}
+                     onChange={e => setRestock(e.target.checked)} />
+              <span style={{ fontSize: 13, color: 'var(--text-2)' }}>
+                La mercancía vuelve al inventario
+                <span style={{ display: 'block', color: 'var(--muted)', fontSize: 12, marginTop: 2 }}>
+                  Apágalo si llegó dañada: reingresarla haría creer que hay pescado vendible.
+                </span>
+              </span>
+            </label>
+
+            <textarea style={{ ...inputStyle, minHeight: 50, resize: 'vertical' }}
+              placeholder="Por qué la devolvió (obligatorio)"
+              value={reason} onChange={e => setReason(e.target.value)} />
+
+            <div style={{
+              display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+              marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--line)',
+            }}>
+              <span style={{ fontSize: 13.5, color: 'var(--text-2)' }}>Nota crédito por</span>
+              <span style={{ fontSize: 18, fontWeight: 700 }}>{formatCOP(total)}</span>
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
+              <GhostBtn onClick={onClose}>Volver</GhostBtn>
+              <PrimaryBtn
+                disabled={!reason.trim() || seleccionadas.length === 0 || excede || emitir.isPending}
+                onClick={() => emitir.mutate()}
+              >
+                Emitir nota crédito
+              </PrimaryBtn>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
 // ─── Modal: cobrar borrador (emite internamente, luego registra el pago) ────────
 
 type DraftPayMode = 'full' | 'partial' | 'credit'
@@ -727,6 +888,7 @@ export function Invoicing() {
   const [cancelling, setCancelling] = useState<SalesInvoiceDto | null>(null)
   const [emitting, setEmitting] = useState<SalesInvoiceDto | null>(null)
   const [paying, setPaying] = useState<SalesInvoiceDto | null>(null)
+  const [devolviendo, setDevolviendo] = useState<SalesInvoiceDto | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(
     new URLSearchParams(window.location.search).get('invoice'))
 
@@ -811,6 +973,7 @@ export function Invoicing() {
     return (
       <>
         {cancelling && <CancelInvoiceModal invoice={cancelling} onClose={() => setCancelling(null)} />}
+        {devolviendo && <CreditNoteModal invoice={devolviendo} onClose={() => setDevolviendo(null)} />}
         {emitting && <DraftPaymentModal invoice={emitting} onClose={() => setEmitting(null)} />}
         {paying && (paying.customerId
           ? <RegisterPaymentModal customerId={paying.customerId} customerName={paying.customerName}
@@ -830,6 +993,7 @@ export function Invoicing() {
   return (
     <div style={{ padding: '24px 26px 40px', display: 'flex', flexDirection: 'column', gap: 20, animation: 'fadeUp 0.25s ease' }}>
       {cancelling && <CancelInvoiceModal invoice={cancelling} onClose={() => setCancelling(null)} />}
+      {devolviendo && <CreditNoteModal invoice={devolviendo} onClose={() => setDevolviendo(null)} />}
       {emitting && <DraftPaymentModal invoice={emitting} onClose={() => setEmitting(null)} />}
       {paying && (paying.customerId
           ? <RegisterPaymentModal customerId={paying.customerId} customerName={paying.customerName}
@@ -983,6 +1147,11 @@ export function Invoicing() {
                       {(inv.status === 'ISSUED' || inv.status === 'PARTIALLY_PAID') && (
                         <GhostBtn style={{ fontSize: 11.5, padding: '3px 9px', color: 'var(--pos)' }}
                           onClick={() => setPaying(inv)}>+ Pago</GhostBtn>
+                      )}
+                      {(inv.status === 'ISSUED' || inv.status === 'PARTIALLY_PAID' || inv.status === 'PAID') && (
+                        <GhostBtn style={{ fontSize: 11.5, padding: '3px 9px' }}
+                          title="Devolución parcial"
+                          onClick={() => setDevolviendo(inv)}>↩ Devolución</GhostBtn>
                       )}
                       <GhostBtn style={{ fontSize: 11.5, padding: '3px 9px' }} title="Descargar PDF"
                         onClick={() => salesInvoiceApi.downloadPdf(inv.id, `${inv.invoiceNumber ?? inv.id}.pdf`)}>📄 PDF</GhostBtn>

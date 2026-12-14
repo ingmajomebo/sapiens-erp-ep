@@ -114,6 +114,7 @@ const navGroups: { labelKey: keyof typeof translations.en; items: NavDef[] }[] =
     labelKey: 'nav_operations',
     items: [
       { key: 'inventory', icon: <BoxIcon /> },
+      { key: 'stocktakes', icon: <BoxIcon /> },
       { key: 'transformations', icon: <BoxIcon /> },
       { key: 'purchases', icon: <ShoppingCartIcon /> },
       { key: 'sales', icon: <TagIcon /> },
@@ -130,6 +131,7 @@ const navGroups: { labelKey: keyof typeof translations.en; items: NavDef[] }[] =
       { key: 'cashBanks',          icon: <CashIcon /> },
       { key: 'expenses',           icon: <TagIcon /> },
       { key: 'accounting',         icon: <TrendingUpIcon /> },
+      { key: 'reports',            icon: <TrendingUpIcon /> },
     ],
   },
   {
@@ -153,6 +155,8 @@ const navLabelKeys: Record<Page, keyof typeof translations.en> = {
   invoicing:           'nav_invoicing',
   cashBanks:           'nav_cash_banks',
   accounting:          'nav_accounting',
+  reports:             'nav_reports',
+  stocktakes:          'nav_stocktakes',
   expenses:            'nav_expenses',
   project:             'nav_project',
   settings:            'nav_settings',
