@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { cashSessionApi } from '../features/cash/cashSessionApi'
 import { useAppStore } from '../store/useAppStore'
@@ -753,16 +753,67 @@ interface EntryLine {
  * fallaron se quedan, con el aviso de cuántas fueron — en vez de fingir que
  * la carga entera se revirtió.
  */
+/**
+ * Borrador de la carga inicial, guardado en el navegador.
+ *
+ * Cargar el inventario de apertura es escribir decenas de líneas de una
+ * sentada. Cualquier cosa que recargue la página —una sesión vencida, un
+ * cierre por error, el navegador— se llevaba todo el trabajo. Ahora se guarda
+ * a cada tecla y se recupera al volver a abrir.
+ *
+ * Vive en el navegador a propósito: es un papel de trabajo, no un documento
+ * del negocio. Nada entra al inventario hasta pulsar «Cargar inventario».
+ */
+const BORRADOR_CARGA = 'erp-borrador-carga-inicial'
+
+interface BorradorCarga {
+  warehouseId: string
+  receivedAt: string
+  notes: string
+  lines: EntryLine[]
+}
+
+function leerBorradorCarga(): BorradorCarga | null {
+  try {
+    const crudo = localStorage.getItem(BORRADOR_CARGA)
+    if (!crudo) return null
+    const b = JSON.parse(crudo) as BorradorCarga
+    return Array.isArray(b?.lines) && b.lines.length > 0 ? b : null
+  } catch {
+    return null   // borrador corrupto: se empieza limpio, no se rompe la pantalla
+  }
+}
+
 function InventoryEntryForm() {
   const { closeDrawer } = useAppStore()
   const qc = useQueryClient()
 
-  const [warehouseId, setWarehouseId] = useState('')
-  const [receivedAt, setReceivedAt]   = useState(() => fechaLocalISO())
-  const [notes, setNotes]             = useState('')
-  const [lines, setLines]             = useState<EntryLine[]>([
-    { id: 1, productId: '', quantity: '', unitCost: '' },
-  ])
+  const [borrador] = useState(() => leerBorradorCarga())
+  const [recuperado, setRecuperado]   = useState(borrador !== null)
+
+  const [warehouseId, setWarehouseId] = useState(borrador?.warehouseId ?? '')
+  const [receivedAt, setReceivedAt]   = useState(() => borrador?.receivedAt ?? fechaLocalISO())
+  const [notes, setNotes]             = useState(borrador?.notes ?? '')
+  const [lines, setLines]             = useState<EntryLine[]>(
+    borrador?.lines ?? [{ id: 1, productId: '', quantity: '', unitCost: '' }],
+  )
+
+  // Se guarda en cuanto hay algo que perder, y se borra cuando ya no lo hay:
+  // un borrador vacío que reaparece mañana confunde más de lo que ayuda.
+  useEffect(() => {
+    const hayAlgo = notes.trim() !== ''
+      || lines.some(l => l.productId !== '' || l.quantity !== '' || l.unitCost !== '')
+    if (!hayAlgo) { localStorage.removeItem(BORRADOR_CARGA); return }
+    localStorage.setItem(BORRADOR_CARGA,
+      JSON.stringify({ warehouseId, receivedAt, notes, lines } satisfies BorradorCarga))
+  }, [warehouseId, receivedAt, notes, lines])
+
+  function empezarDeCero() {
+    localStorage.removeItem(BORRADOR_CARGA)
+    setLines([{ id: Date.now(), productId: '', quantity: '', unitCost: '' }])
+    setNotes('')
+    setRecuperado(false)
+  }
 
   const { data: productsPage } = useQuery({ queryKey: ['products'], queryFn: () => productApi.listAll(0, 500) })
   const { data: warehouses = [] } = useQuery({ queryKey: ['warehouses'], queryFn: warehouseApi.listAll })
@@ -831,6 +882,7 @@ function InventoryEntryForm() {
         const quedan = ls.filter(l => !hechas.includes(l.id))
         return quedan.length > 0 ? quedan : [{ id: Date.now(), productId: '', quantity: '', unitCost: '' }]
       })
+      setRecuperado(false)
       await qc.invalidateQueries({ queryKey: ['products'] })
       await qc.invalidateQueries({ queryKey: ['stock'] })
       await qc.invalidateQueries({ queryKey: ['movements'] })
@@ -860,6 +912,21 @@ function InventoryEntryForm() {
         Carga existencia sin proveedor ni orden de compra, para el conteo con el
         que arranca el sistema. No genera ninguna cuenta por pagar.
       </div>
+
+      {recuperado && (
+        <div style={{
+          padding: '10px 12px', borderRadius: 8, background: 'var(--warn-bg)',
+          border: '1px solid var(--warn)', fontSize: 12.5, color: 'var(--text)',
+          lineHeight: 1.5, display: 'flex', alignItems: 'center',
+          justifyContent: 'space-between', gap: 12,
+        }}>
+          <span>
+            Recuperamos el conteo que dejaste sin cargar. Revísalo antes de guardar:
+            nada de esto ha entrado al inventario todavía.
+          </span>
+          <Button variant="ghost" size="sm" onClick={empezarDeCero}>Empezar de cero</Button>
+        </div>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
         <Field label="Almacén donde está" required>
