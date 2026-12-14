@@ -5,6 +5,7 @@ import com.sapiens.erp.modules.identity.domain.UserRepository;
 import com.sapiens.erp.modules.inventory.api.dto.AdjustmentRequest;
 import com.sapiens.erp.modules.inventory.api.dto.ExitRequest;
 import com.sapiens.erp.modules.inventory.application.InventoryService;
+import com.sapiens.erp.modules.inventory.domain.MovementSourceType;
 import com.sapiens.erp.modules.inventory.domain.MovementType;
 import com.sapiens.erp.modules.sales.api.dto.SalesInvoiceDtos.EmitRequest;
 import com.sapiens.erp.modules.sales.application.SalesInvoiceService;
@@ -24,6 +25,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -38,6 +40,8 @@ class SalesInvoiceInventoryTest {
     @Mock UserRepository userRepository;
     @Mock ApplicationEventPublisher eventPublisher;
     @Mock InventoryService inventoryService;
+    @Mock com.sapiens.erp.modules.inventory.domain.InventoryMovementRepository movementRepository;
+    @Mock com.sapiens.erp.modules.finance.domain.AccountsReceivableRepository receivableRepository;
 
     SalesInvoiceService service;
 
@@ -47,7 +51,8 @@ class SalesInvoiceInventoryTest {
     @BeforeEach
     void setUp() {
         service = new SalesInvoiceService(invoiceRepository, orderRepository, paymentRepository,
-                historyRepository, creditNoteRepository, userRepository, eventPublisher, inventoryService);
+                historyRepository, creditNoteRepository, userRepository, eventPublisher, inventoryService,
+                movementRepository, receivableRepository);
         tracked = Product.create("Salmón", null, null, BigDecimal.ZERO, null);
         notTracked = Product.create("Servicio de corte", null, null, BigDecimal.ZERO, null);
         notTracked.setInventoryTrackingEnabled(false);
@@ -73,11 +78,13 @@ class SalesInvoiceInventoryTest {
         UUID id = UUID.randomUUID();
         SalesInvoice inv = draftWith(tracked, notTracked);
         when(invoiceRepository.findByIdAndDeletedAtIsNull(id)).thenReturn(Optional.of(inv));
+        when(invoiceRepository.nextInvoiceNumberValue()).thenReturn(1L);
 
         service.emit(id, new EmitRequest(PaymentForm.CASH, 0, InvoicePaymentMethod.CASH));
 
         ArgumentCaptor<ExitRequest> captor = ArgumentCaptor.forClass(ExitRequest.class);
-        verify(inventoryService, times(1)).registerExit(captor.capture());
+        verify(inventoryService, times(1)).registerExit(captor.capture(),
+                eq(MovementSourceType.SALES_INVOICE), eq(inv.getId()));
         ExitRequest exit = captor.getValue();
         assertThat(exit.productId()).isEqualTo(tracked.getId());
         assertThat(exit.quantity()).isEqualByComparingTo("3");
@@ -97,7 +104,8 @@ class SalesInvoiceInventoryTest {
         service.cancel(id, "Devolución del cliente");
 
         ArgumentCaptor<AdjustmentRequest> captor = ArgumentCaptor.forClass(AdjustmentRequest.class);
-        verify(inventoryService, times(1)).registerAdjustment(captor.capture());
+        verify(inventoryService, times(1)).registerAdjustment(captor.capture(),
+                eq(MovementSourceType.SALES_INVOICE_CANCELLATION), eq(inv.getId()));
         AdjustmentRequest adj = captor.getValue();
         assertThat(adj.productId()).isEqualTo(tracked.getId());
         assertThat(adj.type()).isEqualTo(MovementType.POSITIVE_ADJUSTMENT);

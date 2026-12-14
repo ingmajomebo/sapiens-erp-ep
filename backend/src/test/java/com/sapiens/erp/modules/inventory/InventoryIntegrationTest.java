@@ -15,12 +15,14 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.sapiens.erp.modules.identity.domain.PermissionRepository;
+import com.sapiens.erp.support.TestSecurity;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -32,12 +34,13 @@ class InventoryIntegrationTest {
 
     @Autowired MockMvc mockMvc;
     @Autowired ObjectMapper mapper;
+    @Autowired PermissionRepository permissionRepository;
 
     private RequestPostProcessor adminUser;
 
     @BeforeEach
     void setUp() {
-        adminUser = user("admin").roles("ADMIN");
+        adminUser = TestSecurity.admin(permissionRepository);
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────

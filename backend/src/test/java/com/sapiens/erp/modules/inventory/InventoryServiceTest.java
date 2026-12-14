@@ -32,6 +32,11 @@ class InventoryServiceTest {
     @Mock LotRepository lotRepository;
     @Mock InventoryMovementRepository movementRepository;
     @Mock MovementLotRepository movementLotRepository;
+    @Mock WarehouseRepository warehouseRepository;
+    @Mock com.sapiens.erp.modules.inventory.application.StorageLocationService storageLocationService;
+    @Mock com.sapiens.erp.modules.inventory.application.LotLocationCorrectionService lotLocationCorrectionService;
+    @Mock jakarta.persistence.EntityManager entityManager;
+    @Mock com.sapiens.erp.shared.security.CurrentUser currentUser;
     @InjectMocks InventoryService service;
 
     private UUID productId;

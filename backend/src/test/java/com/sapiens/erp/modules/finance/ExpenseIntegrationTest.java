@@ -13,13 +13,15 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.sapiens.erp.modules.identity.domain.PermissionRepository;
+import com.sapiens.erp.support.TestSecurity;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -33,18 +35,20 @@ class ExpenseIntegrationTest {
     @Autowired ObjectMapper mapper;
     @Autowired FinancialAccountRepository accountRepository;
     @Autowired ExpenseRepository expenseRepository;
+    @Autowired PermissionRepository permissionRepository;
 
     private RequestPostProcessor adminUser;
     private UUID accountId;
 
-    // Cuenta Bancaria Principal seeded in V13 with 700 000 balance
-    private static final UUID SEEDED_ACCOUNT_ID =
-            UUID.fromString("d2b4ae74-41a4-4f1d-a912-20ca028eaef5");
-
+    // La cuenta se crea aquí y no se toma de las sembradas: una migración puede
+    // retirar la cuenta semilla y dejar la prueba fallando por algo ajeno al gasto.
+    // Es de tipo BANK a propósito: así no entra en juego la sesión de caja.
     @BeforeEach
     void setUp() {
-        adminUser = user("admin").roles("ADMIN");
-        accountId = SEEDED_ACCOUNT_ID;
+        adminUser = TestSecurity.admin(permissionRepository);
+        accountId = accountRepository.save(FinancialAccount.create(
+                "Cuenta de prueba " + UUID.randomUUID(),
+                FinancialAccountType.BANK, new BigDecimal("700000"), null)).getId();
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────

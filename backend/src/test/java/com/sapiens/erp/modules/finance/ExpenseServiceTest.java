@@ -29,6 +29,7 @@ class ExpenseServiceTest {
     @Mock ExpenseRepository expenseRepository;
     @Mock FinancialAccountRepository accountRepository;
     @Mock FinancialMovementRepository movementRepository;
+    @Mock com.sapiens.erp.modules.finance.application.CashSessionService cashSessionService;
     @InjectMocks ExpenseService service;
 
     private UUID accountId;
