@@ -41,13 +41,37 @@ runs:
   steps:
     - name: Preparar SSH
       shell: bash
+      env:
+        VPS_HOST: ${{ inputs.host }}
       run: |
         mkdir -p ~/.ssh && chmod 700 ~/.ssh
         printf '%s\n' "${{ inputs.ssh-key }}" > ~/.ssh/deploy_key
         chmod 600 ~/.ssh/deploy_key
         # Se fija la huella del servidor: sin esto, un DNS secuestrado
         # bastaría para que el despliegue entregue el stack a otra máquina.
-        ssh-keyscan -H "${{ inputs.host }}" >> ~/.ssh/known_hosts 2>/dev/null
+        #
+        # Con reintentos y diciendo qué falló. Antes era un solo intento con
+        # los 5 s de espera por defecto y el motivo iba a /dev/null: un
+        # tropiezo de red dejaba el despliegue caído sin una sola pista, y
+        # había que ir a mirar los logs del servidor para descubrir que la
+        # conexión ni siquiera había llegado.
+        for intento in 1 2 3 4; do
+          if ssh-keyscan -T 20 -H "$VPS_HOST" > /tmp/hostkeys 2>/tmp/keyscan.err && [ -s /tmp/hostkeys ]; then
+            cat /tmp/hostkeys >> ~/.ssh/known_hosts
+            echo "Huella del servidor obtenida (intento $intento)."
+            exit 0
+          fi
+          echo "Intento $intento: el servidor no respondió en el puerto 22. Reintento en 10 s."
+          sleep 10
+        done
+        echo "::error::No se pudo leer la huella SSH del servidor tras 4 intentos. El despliegue se detiene antes de tocar nada."
+        if getent hosts "$VPS_HOST" >/dev/null 2>&1; then
+          echo "El nombre del servidor SÍ resuelve desde el runner: el puerto 22 es el que no contesta."
+        else
+          echo "El nombre del servidor NO resuelve desde el runner: revisar el secreto VPS_HOST y el DNS."
+        fi
+        sed -e "s|$VPS_HOST|<host>|g" /tmp/keyscan.err 2>/dev/null | tail -5
+        exit 1
 
     # Las credenciales del administrador viven en los secretos del entorno,
     # no en un archivo del servidor. Se escriben en el .env al desplegar.
