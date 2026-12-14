@@ -12,10 +12,10 @@ import { salesInvoiceApi } from '../sales/api/salesApi'
 import { expensesApi } from '../finance/api/expensesApi'
 import { cashBanksApi } from '../finance/api/cashBanksApi'
 import { inventoryApi } from '../inventory/api/inventoryApi'
-import { productApi } from '../catalog/api/productApi'
 import { receivablesApi } from '../receivables/api/receivablesApi'
 import { accountsPayableApi } from '../procurement/api/accountsPayableApi'
 import { purchaseOrderApi } from '../procurement/api/purchaseOrderApi'
+import { reportsApi } from '../reports/api/reportsApi'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -56,16 +56,11 @@ const PO_CHIP: Record<string, { chip: string; label: string }> = {
   RECEIVED: { chip: 'delivered', label: 'Recibida' },
   CANCELLED: { chip: 'critical', label: 'Cancelada' },
 }
-const STOCK_STYLE: Record<string, { color: string; bg: string; label: string }> = {
-  CRITICAL: { color: '#dc2626', bg: 'var(--neg-bg)', label: 'Crítico' },
-  OUT_OF_STOCK: { color: '#dc2626', bg: 'var(--neg-bg)', label: 'Agotado' },
-  LOW: { color: '#d97706', bg: 'var(--warn-bg)', label: 'Bajo' },
-}
 const AGING_SLICES = [
-  { key: 'CURRENT', label: 'Corriente', color: '#16a34a' },
-  { key: 'D1_30', label: '1–30 días', color: '#f59e0b' },
-  { key: 'D31_60', label: '31–60 días', color: '#ea580c' },
-  { key: 'D60_PLUS', label: '+60 días', color: '#dc2626' },
+  { key: 'CURRENT', label: 'Corriente', color: 'var(--pos)' },
+  { key: 'D1_30', label: '1–30 días', color: 'var(--warn)' },
+  { key: 'D31_60', label: '31–60 días', color: 'var(--accent)' },
+  { key: 'D60_PLUS', label: '+60 días', color: 'var(--neg)' },
 ] as const
 
 // ─── Dashboard ────────────────────────────────────────────────────────────────
@@ -75,17 +70,17 @@ export function Dashboard() {
 
   const { data: invoicesPage } = useQuery({ queryKey: ['sales-invoices', 'dashboard'], queryFn: () => salesInvoiceApi.search({ size: 1000, sortField: 'createdAt', sortDir: 'desc' }) })
   const { data: expenses = [] } = useQuery({ queryKey: ['expenses'], queryFn: expensesApi.listAll })
-  const { data: stockPage } = useQuery({ queryKey: ['inventory-stock', 'dashboard'], queryFn: () => inventoryApi.listStock(0, 500) })
-  const { data: productsPage } = useQuery({ queryKey: ['products'], queryFn: () => productApi.listAll(0, 500) })
   const { data: expiring = [] } = useQuery({ queryKey: ['expiring-lots', 30], queryFn: () => inventoryApi.getExpiringLots(30) })
   const { data: aging } = useQuery({ queryKey: ['receivables', 'aging'], queryFn: receivablesApi.aging })
   const { data: payables = [] } = useQuery({ queryKey: ['accounts-payable'], queryFn: accountsPayableApi.listAll })
   const { data: accounts = [] } = useQuery({ queryKey: ['financial-accounts'], queryFn: cashBanksApi.listAll })
   const { data: purchaseOrders = [] } = useQuery({ queryKey: ['purchase-orders'], queryFn: purchaseOrderApi.listAll })
+  // El valor del inventario y el faltante los calcula el servidor: aquí llegarían
+  // 500 productos y 500 líneas de stock solo para multiplicarlos en el navegador.
+  const { data: valuation } = useQuery({ queryKey: ['reports', 'inventory-valuation'], queryFn: reportsApi.inventoryValuation })
+  const { data: lowStock = [] } = useQuery({ queryKey: ['reports', 'low-stock'], queryFn: reportsApi.lowStock })
 
   const invoices = invoicesPage?.content ?? []
-  const stock = stockPage?.content ?? []
-  const products = productsPage?.content ?? []
 
   // ── Series mensual: ingresos (facturado no anulado) vs gastos ──────────────
   const months = lastMonths(6)
@@ -112,9 +107,9 @@ export function Dashboard() {
   const profitMonth = revMonth - expMonth
   const margin = revMonth > 0 ? Math.round((profitMonth / revMonth) * 100) : 0
 
-  // ── Valor de inventario (stock × costo promedio) ───────────────────────────
-  const costById = new Map(products.map(p => [p.id, p.averageCost ?? 0]))
-  const inventoryValue = stock.reduce((s, it) => s + it.currentStock * (costById.get(it.productId) ?? 0), 0)
+  // ── Valor de inventario (lo valora el servidor con el costo de los lotes) ──
+  const inventoryValue = valuation?.totalValue ?? 0
+  const valuedProducts = valuation?.productCount ?? 0
 
   // ── Cartera, cuentas por pagar, saldo en cuentas ───────────────────────────
   const receivable = aging?.totalPending ?? 0
@@ -123,12 +118,7 @@ export function Dashboard() {
   const cash = accounts.filter(a => a.status === 'ACTIVE').reduce((s, a) => s + a.currentBalance, 0)
   const openInvoices = invoices.filter(i => i.status === 'ISSUED' || i.status === 'PARTIALLY_PAID').length
 
-  // ── Alertas de inventario y vencimientos ───────────────────────────────────
-  const urgency = (s: { stockStatus: string }) =>
-    s.stockStatus === 'OUT_OF_STOCK' ? 0 : s.stockStatus === 'CRITICAL' ? 1 : 2
-  const lowStock = stock
-    .filter(s => s.stockStatus === 'LOW' || s.stockStatus === 'CRITICAL' || s.stockStatus === 'OUT_OF_STOCK')
-    .sort((a, b) => urgency(a) - urgency(b))
+  // ── Vencimientos ───────────────────────────────────────────────────────────
   const expiringSoon = [...expiring].sort((a, b) => (a.expiresAt ?? '').localeCompare(b.expiresAt ?? ''))
 
   const recentInvoices = [...invoices].slice(0, 6)
@@ -144,11 +134,8 @@ export function Dashboard() {
 
   return (
     <div style={{ padding: '24px 26px 40px', display: 'flex', flexDirection: 'column', gap: 18, animation: 'fadeUp 0.25s ease' }}>
-      <div>
-        <h1 style={{ fontSize: 21, fontWeight: 800, margin: 0 }}>Panel del negocio</h1>
-        <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2 }}>
-          {new Date().toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-        </div>
+      <div style={{ fontSize: 13, color: 'var(--muted)' }}>
+        {new Date().toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
       </div>
 
       {/* KPIs principales */}
@@ -157,7 +144,7 @@ export function Dashboard() {
         <KpiCard label="Gastos del mes" value={formatCOP(expMonth)} sub="egresos este mes" />
         <KpiCard label="Utilidad del mes" value={formatCOP(profitMonth)}
           trend={revMonth > 0 ? `${margin}% margen` : undefined} trendPositive={profitMonth >= 0} />
-        <KpiCard label="Valor de inventario" value={formatCOP(inventoryValue)} sub={`${stock.length} productos`} />
+        <KpiCard label="Valor de inventario" value={formatCOP(inventoryValue)} sub={`${valuedProducts} productos`} />
       </div>
 
       {/* KPIs financieros */}
@@ -176,7 +163,7 @@ export function Dashboard() {
             <div style={{ display: 'flex', gap: 12 }}>
               <Legend swatch="var(--accent)" text="Ingresos" />
               <Legend swatch="var(--neg)" text="Gastos" />
-              <Legend swatch="#7c3aed" text="Utilidad" />
+              <Legend swatch="var(--pos)" text="Utilidad" />
             </div>
           } />
           <div style={{ padding: '14px 14px 8px', height: 240 }}>
@@ -190,7 +177,7 @@ export function Dashboard() {
                   contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }} />
                 <Bar dataKey="ingresos" name="Ingresos" fill="var(--accent)" radius={[4, 4, 0, 0]} maxBarSize={26} />
                 <Bar dataKey="gastos" name="Gastos" fill="var(--neg)" radius={[4, 4, 0, 0]} maxBarSize={26} />
-                <Line type="monotone" dataKey="utilidad" name="Utilidad" stroke="#7c3aed" strokeWidth={2} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="utilidad" name="Utilidad" stroke="var(--pos)" strokeWidth={2} dot={{ r: 3 }} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -242,15 +229,18 @@ export function Dashboard() {
           <div style={{ padding: '6px 0' }}>
             {lowStock.length === 0 && <Empty text="Todo el inventario en nivel objetivo." />}
             {lowStock.slice(0, 6).map((it, i) => {
-              const st = STOCK_STYLE[it.stockStatus] ?? STOCK_STYLE.LOW
+              const color = it.outOfStock ? 'var(--neg)' : 'var(--warn)'
+              const bg = it.outOfStock ? 'var(--neg-bg)' : 'var(--warn-bg)'
               return (
                 <Row key={it.productId} last={i === Math.min(lowStock.length, 6) - 1}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.productName}</div>
-                    <div style={{ fontSize: 11, color: 'var(--muted)' }}>mín. {it.minimumStock}</div>
+                    <div style={{ fontSize: 11, color: 'var(--muted)' }}>mín. {it.minimumStock} {it.unitOfMeasure}</div>
                   </div>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: st.color }}>{it.currentStock}</span>
-                  <span style={{ fontSize: 10.5, fontWeight: 700, color: st.color, background: st.bg, padding: '2px 8px', borderRadius: 6 }}>{st.label}</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, color }}>{it.currentStock}</span>
+                  <span style={{ fontSize: 10.5, fontWeight: 700, color, background: bg, padding: '2px 8px', borderRadius: 6 }}>
+                    {it.outOfStock ? 'Agotado' : `faltan ${it.missing}`}
+                  </span>
                 </Row>
               )
             })}
