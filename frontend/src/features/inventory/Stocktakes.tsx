@@ -94,6 +94,7 @@ function AbrirConteoModal({ onClose, onAbierto }: {
         <div>
           <span style={label}>Almacén</span>
           <Select
+            style={{ width: '100%' }}
             value={almacenId}
             onChange={setAlmacenId}
             options={[
@@ -247,6 +248,7 @@ function DetalleConteo({ id, onVolver }: { id: string; onVolver: () => void }) {
               <div style={{ minWidth: 240, flex: 1 }}>
                 <span style={label}>Agregar un producto que falte</span>
                 <Select
+                  style={{ width: '100%' }}
                   value={agregando}
                   onChange={v => { setAgregando(v); if (v) agregar.mutate(v) }}
                   options={[

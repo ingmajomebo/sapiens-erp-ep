@@ -143,6 +143,7 @@ function DevolucionModal({ onClose }: { onClose: () => void }) {
             <div>
               <span style={label}>Proveedor</span>
               <Select
+                style={{ width: '100%' }}
                 value={proveedorId}
                 onChange={v => { setProveedorId(v); setOrdenId('') }}
                 options={[
@@ -155,6 +156,7 @@ function DevolucionModal({ onClose }: { onClose: () => void }) {
             <div>
               <span style={label}>Qué se acordó</span>
               <Select
+                style={{ width: '100%' }}
                 value={liquidacion}
                 onChange={v => setLiquidacion(v as PurchaseReturnSettlement)}
                 options={[
@@ -169,6 +171,7 @@ function DevolucionModal({ onClose }: { onClose: () => void }) {
                 Orden de compra {liquidacion === 'CREDIT_NOTE' ? '' : '(opcional)'}
               </span>
               <Select
+                style={{ width: '100%' }}
                 value={ordenId}
                 onChange={setOrdenId}
                 options={[
@@ -189,6 +192,7 @@ function DevolucionModal({ onClose }: { onClose: () => void }) {
               <div style={{ flex: 1 }}>
                 <span style={label}>Almacén de donde sale</span>
                 <Select
+                  style={{ width: '100%' }}
                   value={almacenId}
                   onChange={setAlmacenId}
                   options={[
@@ -265,6 +269,7 @@ function DevolucionModal({ onClose }: { onClose: () => void }) {
               <div style={{ flex: 2, minWidth: 180 }}>
                 <span style={label}>Producto</span>
                 <Select
+                  style={{ width: '100%' }}
                   value={productoId}
                   onChange={elegirProducto}
                   options={[

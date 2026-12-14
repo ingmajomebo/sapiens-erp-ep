@@ -29,7 +29,7 @@ export function Select({
 }: SelectProps) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const [pos, setPos] = useState({ top: 0, left: 0, width: 0, above: false })
+  const [pos, setPos] = useState({ top: 0, left: 0, width: 0, maxWidth: 0, above: false })
 
   const triggerRef = useRef<HTMLButtonElement>(null)
   const dropRef    = useRef<HTMLDivElement>(null)
@@ -48,7 +48,11 @@ export function Select({
     const r   = triggerRef.current.getBoundingClientRect()
     const est = Math.min(filtered.length * 36 + (autoSearch ? 48 : 0) + 10, 280)
     const above = r.bottom + est > window.innerHeight - 8 && r.top > est
-    setPos({ top: above ? r.top - est - 4 : r.bottom + 4, left: r.left, width: r.width, above })
+    // El menú puede crecer más que el botón: un disparador angosto —un filtro
+    // compacto, por ejemplo— cortaba los nombres y dejaba la lista en «Bo…»,
+    // «C…», «N…». Crece hasta donde quepa en pantalla, nunca más.
+    const maxWidth = Math.max(r.width, Math.min(360, window.innerWidth - r.left - 8))
+    setPos({ top: above ? r.top - est - 4 : r.bottom + 4, left: r.left, width: r.width, maxWidth, above })
   }
 
   // ── Abrir / cerrar ────────────────────────────────────────────────────────
@@ -174,7 +178,9 @@ export function Select({
             position: 'fixed',
             top: pos.top,
             left: pos.left,
-            width: pos.width,
+            width: 'max-content',
+            minWidth: pos.width,
+            maxWidth: pos.maxWidth,
             zIndex: 99999,
             background: 'var(--surface)',
             border: '1px solid var(--border)',
