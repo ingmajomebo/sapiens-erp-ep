@@ -212,12 +212,22 @@ export function Sidebar() {
   const { page, setPage, lang, brandLogo, companyName } = useAppStore()
   const t = translations[lang]
 
-  // Alertas reales de inventario: productos en nivel bajo, crítico o agotados
+  // Alertas de inventario: productos bajo su mínimo, en nivel crítico o agotados.
+  //
+  // Solo cuentan los que tienen un mínimo configurado. Sin ese filtro, un
+  // catálogo cargado y todavía sin existencias enciende una alerta por cada
+  // producto —38 de 38 tras el reseteo— y una alerta que marca todo no avisa
+  // de nada. El mínimo es la forma de decir «de esto siempre debe haber»:
+  // sin él, que el stock esté en cero no es una anomalía.
+  //
+  // Es también el criterio del reporte de bajo mínimo que usa el panel, que
+  // contaba 32 mientras la barra decía 38.
   const { data: stockPage } = useQuery({
     queryKey: ['inventory-stock', 'alerts'],
     queryFn: () => inventoryApi.listStock(0, 500),
   })
   const inventoryAlerts = (stockPage?.content ?? [])
+    .filter(s => (s.minimumStock ?? 0) > 0)
     .filter(s => s.stockStatus === 'LOW' || s.stockStatus === 'CRITICAL' || s.stockStatus === 'OUT_OF_STOCK')
     .length
   const badgeFor = (key: Page): string | undefined =>
