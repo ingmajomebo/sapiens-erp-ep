@@ -846,14 +846,20 @@ function InventoryEntryForm() {
   const removeLine = (id: number) => setLines(ls => (ls.length === 1 ? ls : ls.filter(l => l.id !== id)))
 
   const num = (v: string) => parseFloat(v.replace(',', '.'))
+  /** Sin escribir: el lote entra y queda esperando su costo. */
+  const sinCosto = (l: EntryLine) => l.unitCost.trim() === ''
   const lineaValida = (l: EntryLine) =>
-    l.productId !== '' && num(l.quantity) > 0 && num(l.unitCost) >= 0
+    l.productId !== '' && num(l.quantity) > 0 && (sinCosto(l) || num(l.unitCost) >= 0)
   const validas = lines.filter(lineaValida)
-  const total = validas.reduce((s, l) => s + num(l.quantity) * num(l.unitCost), 0)
+  const pendientes = validas.filter(sinCosto).length
+  // El valor solo suma lo que tiene costo: incluir los pendientes como cero
+  // haría creer que el inventario vale menos de lo que vale.
+  const total = validas.filter(l => !sinCosto(l))
+    .reduce((s, l) => s + num(l.quantity) * num(l.unitCost), 0)
 
   async function handleSave() {
     if (almacenActivo === '') throw new Error('Elige el almacén donde está la mercancía')
-    if (validas.length === 0) throw new Error('Agrega al menos un producto con cantidad y costo')
+    if (validas.length === 0) throw new Error('Agrega al menos un producto con su cantidad')
 
     const hechas: number[] = []
     let primerFallo: string | null = null
@@ -863,7 +869,7 @@ function InventoryEntryForm() {
         await inventoryApi.createEntry({
           productId: l.productId,
           quantity: num(l.quantity),
-          purchasePrice: num(l.unitCost),
+          purchasePrice: sinCosto(l) ? null : num(l.unitCost),
           receivedAt,
           warehouseId: almacenActivo,
           notes: notes.trim() !== '' ? notes.trim() : null,
@@ -886,6 +892,8 @@ function InventoryEntryForm() {
       await qc.invalidateQueries({ queryKey: ['products'] })
       await qc.invalidateQueries({ queryKey: ['stock'] })
       await qc.invalidateQueries({ queryKey: ['movements'] })
+      // Si alguna línea fue sin costo, el aviso de pendientes debe salir ya.
+      await qc.invalidateQueries({ queryKey: ['lots-pending-cost'] })
     }
 
     if (primerFallo !== null) {
@@ -969,7 +977,7 @@ function InventoryEntryForm() {
             <tbody>
               {lines.map(l => {
                 const p = productMap[l.productId]
-                const subtotal = lineaValida(l) ? num(l.quantity) * num(l.unitCost) : 0
+                const subtotal = lineaValida(l) && !sinCosto(l) ? num(l.quantity) * num(l.unitCost) : 0
                 return (
                   <tr key={l.id} style={{ borderBottom: '1px solid var(--line)' }}>
                     <td style={tdEntry}>
@@ -997,7 +1005,11 @@ function InventoryEntryForm() {
                         placeholder="0" aria-label="Costo unitario" />
                     </td>
                     <td style={{ ...tdEntry, textAlign: 'right', fontSize: 12.5, fontWeight: 600 }}>
-                      {subtotal > 0 ? formatCOP(subtotal) : '—'}
+                      {subtotal > 0
+                        ? formatCOP(subtotal)
+                        : (lineaValida(l) && sinCosto(l)
+                            ? <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--warn)' }}>Pendiente</span>
+                            : '—')}
                     </td>
                     <td style={{ ...tdEntry, textAlign: 'center' }}>
                       <button onClick={() => removeLine(l.id)} disabled={lines.length === 1}
@@ -1016,6 +1028,11 @@ function InventoryEntryForm() {
               <tr style={{ background: 'var(--surface-2)' }}>
                 <td colSpan={4} style={{ ...tdEntry, textAlign: 'right', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   Valor del inventario cargado
+                  {pendientes > 0 && (
+                    <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 500, color: 'var(--warn)' }}>
+                      {' · '}{pendientes} sin costo, no suma
+                    </span>
+                  )}
                 </td>
                 <td style={{ ...tdEntry, textAlign: 'right', fontSize: 14, fontWeight: 700 }}>{formatCOP(total)}</td>
                 <td />
@@ -1025,8 +1042,10 @@ function InventoryEntryForm() {
         </div>
 
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 8, lineHeight: 1.5 }}>
-          El costo es obligatorio: de él salen el margen de cada venta y el orden FIFO
-          de los lotes. Se propone el último costo conocido del producto, si lo hay.
+          Del costo salen el margen de cada venta y el orden FIFO de los lotes. Se
+          propone el último costo conocido del producto, si lo hay. Puedes dejarlo
+          vacío si todavía no tienes la factura: la mercancía entra igual y el lote
+          queda esperando su costo, que pones después desde Inventario.
         </div>
       </div>
 

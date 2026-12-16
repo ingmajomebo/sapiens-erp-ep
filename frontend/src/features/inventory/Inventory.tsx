@@ -14,6 +14,7 @@ import { inventoryApi } from './api/inventoryApi'
 import { warehouseApi } from './api/warehouseApi'
 import { storageLocationApi } from './api/storageLocationApi'
 import { formatCOP, formatQty } from '../../shared/currency'
+import { formatearFecha } from '../../shared/fechas'
 import { toast } from '../../shared/toast'
 import type { StockStatus, ProductType, ProductStatus, UnitOfMeasure } from '../../shared/types'
 import type { ProductDto } from '../catalog/api/productApi'
@@ -34,10 +35,7 @@ function stockStatusToChipStatus(s: StockStatus): string {
   return 'critical'
 }
 
-function formatDate(d: string | null) {
-  if (!d) return '—'
-  return new Date(d).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })
-}
+const formatDate = formatearFecha
 
 const PRODUCT_TYPE_LABELS: Record<string, string> = {
   CONSUMER_GOOD: 'Consumo',
@@ -1191,6 +1189,121 @@ function ProductDetailPage({ product, currentStock, stockStatus, warehouseStocks
 
 // ── Excel Import Modal ──────────────────────────────────────────────────────
 
+/**
+ * Lotes que entraron sin costo, con un campo para ponérselo.
+ *
+ * Aparece solo cuando hay alguno. Al escribir el costo no se corrige ningún
+ * movimiento: la valoración y el costo de las ventas se calculan en vivo sobre
+ * el lote, así que las ventas que ya salieron de él quedan bien solas.
+ */
+function PendingCostCard() {
+  const qc = useQueryClient()
+  const [borradores, setBorradores] = useState<Record<string, string>>({})
+  const [guardando, setGuardando] = useState<string | null>(null)
+
+  const { data: pendientes = [] } = useQuery({
+    queryKey: ['lots-pending-cost'],
+    queryFn: inventoryApi.listPendingCostLots,
+  })
+
+  const asignar = useMutation({
+    mutationFn: ({ lotId, costo }: { lotId: string; costo: number }) =>
+      inventoryApi.assignLotCost(lotId, costo),
+    onSuccess: async (_d, { lotId }) => {
+      setBorradores(b => { const n = { ...b }; delete n[lotId]; return n })
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['lots-pending-cost'] }),
+        qc.invalidateQueries({ queryKey: ['products'] }),
+        qc.invalidateQueries({ queryKey: ['inventory-stock'] }),
+        qc.invalidateQueries({ queryKey: ['reports'] }),
+      ])
+      toast('Costo asignado', 'success')
+    },
+    onError: (e: unknown) => {
+      const msg = (e as { response?: { data?: { message?: string } } })?.response?.data?.message
+      toast(msg ?? 'No se pudo asignar el costo', 'error')
+    },
+    onSettled: () => setGuardando(null),
+  })
+
+  if (pendientes.length === 0) return null
+
+  const vendidoSinCosto = pendientes.filter(l => l.soldQuantity > 0).length
+
+  function guardar(lotId: string) {
+    const crudo = (borradores[lotId] ?? '').replace(',', '.').trim()
+    const costo = parseFloat(crudo)
+    if (!(costo >= 0)) { toast('Escribe el costo por unidad', 'error'); return }
+    setGuardando(lotId)
+    asignar.mutate({ lotId, costo })
+  }
+
+  return (
+    <Card>
+      <CardHeader title={`${pendientes.length} lote${pendientes.length !== 1 ? 's' : ''} sin costo`} />
+      <div style={{
+        padding: '10px 18px', fontSize: 12.5, lineHeight: 1.5,
+        color: vendidoSinCosto > 0 ? 'var(--warn)' : 'var(--text-2)',
+        borderBottom: '1px solid var(--border)',
+      }}>
+        {vendidoSinCosto > 0
+          ? `Entraron sin factura. ${vendidoSinCosto} ya tuvo salidas: esas ventas reportan margen inflado hasta que pongas el costo, y se corrigen solas al ponerlo.`
+          : 'Entraron sin factura. No cuentan en la valoración del inventario hasta que pongas el costo.'}
+      </div>
+      <div style={{ overflowX: 'auto' }}>
+        <table style={tableStyle}>
+          <thead>
+            <tr>
+              <th style={thStyle}>Producto</th>
+              <th style={{ ...thStyle, textAlign: 'right' }}>Entró</th>
+              <th style={{ ...thStyle, textAlign: 'right' }}>Ya salió</th>
+              <th style={thStyle}>Fecha</th>
+              <th style={thStyle}>Almacén</th>
+              <th style={{ ...thStyle, width: 230 }}>Costo por unidad</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pendientes.map(l => (
+              <tr key={l.lotId}>
+                <td style={{ ...tdStyle, fontWeight: 600 }}>{l.productName}</td>
+                <td style={{ ...tdStyle, textAlign: 'right' }}>
+                  {formatQty(l.quantity, 3, true)} {l.unitOfMeasure ?? ''}
+                </td>
+                <td style={{ ...tdStyle, textAlign: 'right', color: l.soldQuantity > 0 ? 'var(--warn)' : 'var(--muted)' }}>
+                  {l.soldQuantity > 0 ? formatQty(l.soldQuantity, 3, true) : '—'}
+                </td>
+                <td style={{ ...tdStyle, color: 'var(--text-2)' }}>{formatDate(l.receivedAt)}</td>
+                <td style={{ ...tdStyle, color: 'var(--text-2)' }}>{l.warehouseName ?? '—'}</td>
+                <td style={tdStyle}>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <input
+                      type="number" min={0} step="any" placeholder="0"
+                      aria-label={`Costo por unidad de ${l.productName}`}
+                      value={borradores[l.lotId] ?? ''}
+                      onChange={e => setBorradores(b => ({ ...b, [l.lotId]: e.target.value }))}
+                      onKeyDown={e => { if (e.key === 'Enter') guardar(l.lotId) }}
+                      style={{
+                        flex: 1, minWidth: 0, padding: '6px 9px', borderRadius: 7, textAlign: 'right',
+                        border: '1px solid var(--border)', background: 'var(--surface-2)',
+                        color: 'var(--text)', fontSize: 12.5, outline: 'none',
+                      }}
+                    />
+                    <Button
+                      variant="primary" size="sm"
+                      loading={guardando === l.lotId}
+                      onClick={() => guardar(l.lotId)}
+                    >Guardar</Button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  )
+}
+
 function ExcelImportModal({ onClose, onImported }: { onClose: () => void; onImported: () => void }) {
   const [rows, setRows] = useState<ExcelRow[]>([])
   const [errors, setErrors] = useState<string[]>([])
@@ -1585,6 +1698,8 @@ export function Inventory() {
           </div>
         </div>
       )}
+
+      <PendingCostCard />
 
       {/* KPIs */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14 }}>

@@ -14,6 +14,8 @@ public record LotResponse(
         BigDecimal originalQuantity,
         BigDecimal availableQuantity,
         BigDecimal purchasePrice,
+        /** El costo todavía no se conoce: purchasePrice es relleno. */
+        boolean costPending,
         LocalDate receivedAt,
         LocalDate expiresAt,
         String invoiceNumber,
@@ -30,6 +32,7 @@ public record LotResponse(
                 lot.getQuantity(),
                 available,
                 lot.getPurchasePrice(),
+                lot.isCostPending(),
                 lot.getReceivedAt(),
                 lot.getExpiresAt(),
                 lot.getInvoiceNumber(),

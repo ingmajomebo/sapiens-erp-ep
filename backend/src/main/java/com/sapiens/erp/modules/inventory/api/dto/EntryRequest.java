@@ -10,7 +10,8 @@ import java.util.UUID;
 public record EntryRequest(
         @NotNull UUID productId,
         @NotNull @DecimalMin("0.001") BigDecimal quantity,
-        @NotNull @DecimalMin("0.00") BigDecimal purchasePrice,
+        /** Opcional: sin costo el lote entra marcado como pendiente. */
+        @DecimalMin("0.00") BigDecimal purchasePrice,
         LocalDate receivedAt,
         LocalDate expiresAt,
         String invoiceNumber,

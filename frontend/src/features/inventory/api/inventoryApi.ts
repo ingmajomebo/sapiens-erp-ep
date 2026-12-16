@@ -41,6 +41,8 @@ export interface LotDto {
   originalQuantity: number
   availableQuantity: number
   purchasePrice: number
+  /** El costo todavía no se conoce: purchasePrice es relleno, no un costo real. */
+  costPending: boolean
   receivedAt: string
   expiresAt: string | null
   invoiceNumber: string | null
@@ -53,13 +55,29 @@ export interface LotDto {
 export interface CreateEntryDto {
   productId: string
   quantity: number
-  purchasePrice: number
+  /** Sin costo (null) el lote entra marcado como pendiente. */
+  purchasePrice: number | null
   receivedAt?: string | null
   expiresAt?: string | null
   invoiceNumber?: string | null
   notes?: string | null
   createdBy?: string | null
   warehouseId?: string | null
+}
+
+/** Un lote que entró sin costo y lo está esperando. */
+export interface PendingCostLotDto {
+  lotId: string
+  productId: string
+  productName: string
+  unitOfMeasure: string | null
+  quantity: number
+  /** Lo que ya salió del lote sin costo: esas ventas reportan margen inflado. */
+  soldQuantity: number
+  receivedAt: string
+  warehouseId: string | null
+  warehouseName: string | null
+  notes: string | null
 }
 
 export interface TransferRequestDto {
@@ -115,6 +133,16 @@ export const inventoryApi = {
 
   assignLotLocation: async (lotId: string, targetLocationId: string, reason: string): Promise<LotDto> => {
     const { data } = await client.post(`/inventory/lots/${lotId}/assign-location`, { targetLocationId, reason })
+    return data
+  },
+
+  listPendingCostLots: async (): Promise<PendingCostLotDto[]> => {
+    const { data } = await client.get('/inventory/lots/pending-cost')
+    return data
+  },
+
+  assignLotCost: async (lotId: string, purchasePrice: number): Promise<PendingCostLotDto> => {
+    const { data } = await client.put(`/inventory/lots/${lotId}/cost`, { purchasePrice })
     return data
   },
 }

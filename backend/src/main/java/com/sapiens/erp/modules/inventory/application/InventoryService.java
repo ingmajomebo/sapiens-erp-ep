@@ -130,14 +130,20 @@ public class InventoryService {
         );
         lotRepository.save(lot);
 
-        BigDecimal stockBefore = movementRepository.calculateCurrentStock(req.productId());
-        BigDecimal prevAvg = product.applyEntryAndRecalculateCost(stockBefore, req.quantity(), req.purchasePrice());
-        productRepository.save(product);
+        // Un costo pendiente no entra al promedio: promediar contra cero lo
+        // hundiría, y el promedio hundido se arrastra a todo lo que venga
+        // después. El promedio se recalcula cuando el lote reciba su costo.
+        BigDecimal prevAvg = null;
+        if (!lot.isCostPending()) {
+            BigDecimal stockBefore = movementRepository.calculateCurrentStock(req.productId());
+            prevAvg = product.applyEntryAndRecalculateCost(stockBefore, req.quantity(), req.purchasePrice());
+            productRepository.save(product);
+        }
 
         InventoryMovement movement = InventoryMovement.create(
                 product, MovementType.ENTRY,
                 req.quantity(), req.purchasePrice(),
-                prevAvg, product.getAverageCost(),
+                prevAvg, lot.isCostPending() ? null : product.getAverageCost(),
                 null, warehouse,
                 null, req.notes(), currentUser.resolve(req.createdBy())
         );

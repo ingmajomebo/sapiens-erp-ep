@@ -117,6 +117,43 @@ public interface LotRepository extends JpaRepository<Lot, UUID> {
             """, nativeQuery = true)
     List<Object[]> stockByWarehouse(@Param("productId") UUID productId);
 
+    /** Lotes que entraron sin costo, los más antiguos primero. */
+    @Query("""
+            SELECT l FROM Lot l JOIN FETCH l.product p
+            WHERE l.costPending = TRUE
+              AND p.deletedAt IS NULL
+            ORDER BY l.receivedAt ASC, l.createdAt ASC
+            """)
+    List<Lot> findPendingCost();
+
+    /** Cuántos lotes de un producto siguen esperando su costo. */
+    long countByProductIdAndCostPendingIsTrue(UUID productId);
+
+    /**
+     * Costo promedio de lo que queda en bodega de un producto, ponderado por
+     * cantidad y mirando solo los lotes que ya tienen costo.
+     *
+     * <p>Es la misma cuenta que hace el reporte de valoración. Se usa al
+     * asignar un costo pendiente: reconstruir el promedio desde los lotes es
+     * más fiable que intentar rehacer hacia atrás la media móvil, porque esa
+     * depende del orden en que entraron las cosas.
+     */
+    @Query(value = """
+            SELECT CASE WHEN SUM(disp.restante) > 0
+                        THEN SUM(disp.restante * l.purchase_price) / SUM(disp.restante)
+                   END
+            FROM lots l
+              JOIN LATERAL (
+                SELECT l.quantity - COALESCE(
+                         (SELECT SUM(ml.quantity) FROM movement_lots ml WHERE ml.lot_id = l.id), 0
+                       ) AS restante
+              ) disp ON TRUE
+            WHERE l.product_id = :productId
+              AND l.cost_pending = FALSE
+              AND disp.restante > 0
+            """, nativeQuery = true)
+    BigDecimal calculateAverageCostFromLots(@Param("productId") UUID productId);
+
     /** Lots expiring on or before threshold, for products not deleted. */
     @Query("""
             SELECT l FROM Lot l JOIN FETCH l.product p

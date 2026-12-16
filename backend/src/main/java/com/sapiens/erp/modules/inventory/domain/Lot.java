@@ -30,6 +30,14 @@ public class Lot {
     @Column(name = "purchase_price", precision = 12, scale = 2, nullable = false)
     private BigDecimal purchasePrice;
 
+    /**
+     * El lote entró sin costo conocido: se contó la mercancía antes de tener la
+     * factura. Mientras sea true, {@link #purchasePrice} es cero de relleno y
+     * no debe tomarse como costo real.
+     */
+    @Column(name = "cost_pending", nullable = false)
+    private boolean costPending;
+
     @Column(name = "received_at", nullable = false)
     private LocalDate receivedAt;
 
@@ -56,7 +64,10 @@ public class Lot {
         lot.id = UUID.randomUUID();
         lot.product = product;
         lot.quantity = quantity;
-        lot.purchasePrice = purchasePrice;
+        // Sin costo el lote entra marcado como pendiente. El cero es relleno
+        // para la columna, no un costo: `costPending` es lo que manda.
+        lot.costPending = purchasePrice == null;
+        lot.purchasePrice = purchasePrice != null ? purchasePrice : BigDecimal.ZERO;
         lot.receivedAt = receivedAt != null ? receivedAt : LocalDate.now();
         lot.expiresAt = expiresAt;
         lot.invoiceNumber = invoiceNumber;
@@ -64,5 +75,24 @@ public class Lot {
         lot.warehouse = warehouse;
         lot.createdAt = Instant.now();
         return lot;
+    }
+
+    /**
+     * Le pone al lote el costo que faltaba.
+     *
+     * <p>No hay que corregir ningún movimiento: la valoración y el costo de las
+     * ventas se calculan en vivo sobre este campo, así que al escribirlo quedan
+     * bien incluso las ventas que ya salieron de este lote.
+     *
+     * @throws IllegalStateException si el lote ya tenía costo. Reescribir el
+     *         costo de un lote cerrado cambiaría en silencio el margen de
+     *         ventas ya reportadas; para eso está el ajuste de inventario.
+     */
+    public void assignPendingCost(BigDecimal purchasePrice) {
+        if (!costPending) {
+            throw new IllegalStateException("El lote " + id + " ya tiene costo asignado");
+        }
+        this.purchasePrice = purchasePrice;
+        this.costPending = false;
     }
 }

@@ -1,7 +1,10 @@
 package com.sapiens.erp.modules.inventory.api;
 
 import com.sapiens.erp.modules.inventory.api.dto.*;
+import com.sapiens.erp.modules.inventory.api.dto.PendingCostDtos.AssignLotCostRequest;
+import com.sapiens.erp.modules.inventory.api.dto.PendingCostDtos.PendingCostLotResponse;
 import com.sapiens.erp.modules.inventory.application.InventoryService;
+import com.sapiens.erp.modules.inventory.application.PendingLotCostService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -22,6 +25,7 @@ import java.util.UUID;
 public class InventoryController {
 
     private final InventoryService inventoryService;
+    private final PendingLotCostService pendingLotCostService;
 
     // ── Stock ─────────────────────────────────────────────────────────────────
 
@@ -111,5 +115,20 @@ public class InventoryController {
             @Valid @RequestBody AssignLotLocationRequest request) {
         LotResponse response = inventoryService.assignLotLocation(lotId, request.targetLocationId(), request.reason());
         return ResponseEntity.ok(response);
+    }
+
+    // ── Lotes que entraron sin costo ─────────────────────────────────────────
+
+    @GetMapping("/lots/pending-cost")
+    public List<PendingCostLotResponse> getLotsPendingCost() {
+        return pendingLotCostService.listPending();
+    }
+
+    @PutMapping("/lots/{lotId}/cost")
+    @PreAuthorize("hasAuthority('INVENTORY_ADJUSTMENT')")
+    public ResponseEntity<PendingCostLotResponse> assignLotCost(
+            @PathVariable UUID lotId,
+            @Valid @RequestBody AssignLotCostRequest request) {
+        return ResponseEntity.ok(pendingLotCostService.assignCost(lotId, request.purchasePrice()));
     }
 }

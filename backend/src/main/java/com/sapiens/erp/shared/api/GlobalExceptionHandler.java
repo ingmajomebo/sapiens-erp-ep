@@ -10,6 +10,7 @@ import com.sapiens.erp.modules.storefront.domain.exception.StorefrontOutOfStockE
 import com.sapiens.erp.modules.inventory.domain.exception.InsufficientStockAtLocationException;
 import com.sapiens.erp.modules.inventory.domain.exception.LocationHasStockException;
 import com.sapiens.erp.modules.inventory.domain.exception.LocationNotFoundException;
+import com.sapiens.erp.modules.inventory.domain.exception.LotNotFoundException;
 import com.sapiens.erp.modules.inventory.domain.exception.SameLocationTransferException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -64,6 +65,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleLocationNotFound(LocationNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(ErrorResponse.of(404, "LOCATION_NOT_FOUND", ex.getMessage()));
+    }
+
+    @ExceptionHandler(LotNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleLotNotFound(LotNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ErrorResponse.of(404, "LOT_NOT_FOUND", ex.getMessage()));
     }
 
     @ExceptionHandler(LocationHasStockException.class)

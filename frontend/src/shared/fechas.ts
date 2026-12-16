@@ -34,3 +34,25 @@ export function horaCorta(iso: string): string {
   if (Number.isNaN(d.getTime())) return ''
   return d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false })
 }
+
+/**
+ * Fecha para mostrar: «16 de dic de 2026».
+ *
+ * Acepta tanto una fecha sola (`2026-12-16`, lo que mandan los `LocalDate`
+ * del backend) como una marca de tiempo completa.
+ *
+ * La distinción importa: `new Date('2026-12-16')` se interpreta como
+ * medianoche UTC, que en Colombia (UTC-5) son las 7 de la tarde del día
+ * ANTERIOR. Un lote recibido hoy aparecía fechado ayer, y uno que vence hoy
+ * se mostraba como vencido desde ayer. Una fecha sola se arma con sus
+ * componentes para que sea ese día y no el de al lado.
+ */
+export function formatearFecha(valor: string | null): string {
+  if (!valor) return '—'
+  const soloFecha = /^\d{4}-\d{2}-\d{2}$/.exec(valor)
+  const d = soloFecha
+    ? new Date(Number(valor.slice(0, 4)), Number(valor.slice(5, 7)) - 1, Number(valor.slice(8, 10)))
+    : new Date(valor)
+  if (Number.isNaN(d.getTime())) return '—'
+  return d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })
+}
