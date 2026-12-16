@@ -33,7 +33,10 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        # Espejo público de AWS en vez de Docker Hub: los runners comparten IP
+        # y Docker Hub les corta las descargas anónimas con 429 o pidiendo
+        # autenticación, tumbando el despliegue por algo ajeno al código.
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_DB: sapiens_erp
           POSTGRES_USER: sapiens
