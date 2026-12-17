@@ -63,6 +63,10 @@ public class SalesInvoice extends AuditableEntity {
     @Column(name = "total_taxes", nullable = false, precision = 14, scale = 4)
     private BigDecimal totalTaxes = BigDecimal.ZERO;
 
+    /** Domicilio cobrado, copiado del pedido. Suma después de descuentos e impuestos. */
+    @Column(name = "shipping_cost", nullable = false, precision = 14, scale = 4)
+    private BigDecimal shippingCost = BigDecimal.ZERO;
+
     @Column(nullable = false, precision = 14, scale = 4)
     private BigDecimal total = BigDecimal.ZERO;
 
@@ -107,6 +111,7 @@ public class SalesInvoice extends AuditableEntity {
         inv.customer = order.getCustomer();
         inv.status = SalesInvoiceStatus.DRAFT;
         inv.notes = notes;
+        inv.shippingCost = order.getShippingCost() != null ? order.getShippingCost() : BigDecimal.ZERO;
         return inv;
     }
 
@@ -129,7 +134,8 @@ public class SalesInvoice extends AuditableEntity {
         this.subtotal = sub;
         this.totalDiscounts = disc;
         this.totalTaxes = tax;
-        this.total = sub.subtract(disc).add(tax);
+        this.total = sub.subtract(disc).add(tax)
+                .add(shippingCost != null ? shippingCost : BigDecimal.ZERO);
     }
 
     /** BORRADOR → EMITIDA: asigna el número fiscal y fija emisión/vencimiento según la forma de pago. */

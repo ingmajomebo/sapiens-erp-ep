@@ -747,6 +747,11 @@ function InvoiceDetail({ invoiceId, onBack, onEmit, onPay, onCancel }: {
                 <span style={{ color: 'var(--muted)' }}>IVA {rate}</span><span>{formatCOP(amount)}</span>
               </div>
             ))}
+            {d.shippingCost > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: 'var(--muted)' }}>Domicilio</span><span>{formatCOP(d.shippingCost)}</span>
+              </div>
+            )}
             <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 15, borderTop: '2px solid var(--text)', paddingTop: 7, marginTop: 3 }}>
               <span>Total</span><span>{formatCOP(inv.total)}</span>
             </div>

@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.UUID;
 
 @Entity
@@ -39,17 +40,39 @@ public class SalesOrderLine extends AuditableEntity {
     @Column(name = "unit_price", nullable = false, precision = 14, scale = 4)
     private BigDecimal unitPrice;
 
+    /**
+     * Descuento pactado en la línea, de 0 a 100. Se guarda aparte del precio
+     * unitario para no perder de vista a qué precio de lista se vendió.
+     */
+    @Column(name = "discount_pct", nullable = false, precision = 5, scale = 2)
+    private BigDecimal discountPct = BigDecimal.ZERO;
+
     public static SalesOrderLine create(Product product, BigDecimal quantity) {
+        return create(product, quantity, BigDecimal.ZERO);
+    }
+
+    public static SalesOrderLine create(Product product, BigDecimal quantity, BigDecimal discountPct) {
         SalesOrderLine l = new SalesOrderLine();
         l.id = UUID.randomUUID();
         l.product = product;
         l.productName = product.getName();
         l.quantity = quantity;
         l.unitPrice = product.getSalePrice() != null ? product.getSalePrice() : BigDecimal.ZERO;
+        l.discountPct = discountPct != null ? discountPct : BigDecimal.ZERO;
         return l;
     }
 
-    public BigDecimal lineTotal() {
+    /** Valor de la línea al precio de lista, antes del descuento. */
+    public BigDecimal gross() {
         return unitPrice.multiply(quantity);
+    }
+
+    public BigDecimal discountAmount() {
+        return gross().multiply(discountPct).divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
+    }
+
+    /** Lo que realmente se cobra por la línea: lista menos descuento. */
+    public BigDecimal lineTotal() {
+        return gross().subtract(discountAmount());
     }
 }

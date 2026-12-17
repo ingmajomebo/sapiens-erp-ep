@@ -81,7 +81,8 @@ public class SalesInvoiceService {
 
         return new InvoiceDetailResponse(
                 InvoiceListResponse.from(inv, paid),
-                inv.getSubtotal(), inv.getTotalDiscounts(), inv.getTotalTaxes(), taxesByRate,
+                inv.getSubtotal(), inv.getTotalDiscounts(), inv.getTotalTaxes(),
+                inv.getShippingCost(), taxesByRate,
                 inv.getCreditTermDays(), inv.getPaymentMethod(), inv.getNotes(),
                 inv.getCustomer() != null ? inv.getCustomer().getEmail() : null,
                 inv.getCustomer() != null ? inv.getCustomer().getPhone() : null,
@@ -191,7 +192,7 @@ public class SalesInvoiceService {
         for (SalesOrderLine ol : order.getLines()) {
             if (ol.getDeletedAt() != null) continue;
             invoice.addLine(SalesInvoiceLine.create(ol.getProduct(), ol.getProductName(),
-                    ol.getQuantity(), ol.getUnitPrice(), BigDecimal.ZERO, BigDecimal.ZERO));
+                    ol.getQuantity(), ol.getUnitPrice(), ol.getDiscountPct(), BigDecimal.ZERO));
         }
         invoice.recomputeTotals();
         invoiceRepository.save(invoice);

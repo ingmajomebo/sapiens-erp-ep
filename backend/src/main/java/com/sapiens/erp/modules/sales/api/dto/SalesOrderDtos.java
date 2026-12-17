@@ -2,6 +2,7 @@ package com.sapiens.erp.modules.sales.api.dto;
 
 import com.sapiens.erp.modules.sales.domain.*;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -22,7 +23,11 @@ public final class SalesOrderDtos {
     public record LineRequest(
             @NotNull UUID productId,
             @NotNull @DecimalMin(value = "0", inclusive = false,
-                    message = "La cantidad debe ser mayor a cero") BigDecimal quantity
+                    message = "La cantidad debe ser mayor a cero") BigDecimal quantity,
+            /** Descuento de la línea, de 0 a 100. Nulo equivale a sin descuento. */
+            @DecimalMin(value = "0", message = "El descuento no puede ser negativo")
+            @DecimalMax(value = "100", message = "El descuento no puede superar el 100%")
+            BigDecimal discountPct
     ) {}
 
     /** Canal administrativo: cliente existente (customerId) o anónimo (datos de contacto opcionales). */
@@ -34,6 +39,9 @@ public final class SalesOrderDtos {
             String notes,
             DeliveryMethod deliveryMethod,
             String deliveryAddress,
+            /** Domicilio cobrado. Nulo o cero si el cliente recoge en el local. */
+            @DecimalMin(value = "0", message = "El domicilio no puede ser negativo")
+            BigDecimal shippingCost,
             @NotEmpty(message = "El pedido debe contener al menos una línea")
             List<@Valid LineRequest> lines
     ) {}
@@ -70,11 +78,14 @@ public final class SalesOrderDtos {
             String productName,
             BigDecimal quantity,
             BigDecimal unitPrice,
+            BigDecimal discountPct,
+            BigDecimal discountAmount,
             BigDecimal lineTotal
     ) {
         public static LineResponse from(SalesOrderLine l) {
             return new LineResponse(l.getProduct().getId(), l.getProductName(),
-                    l.getQuantity(), l.getUnitPrice(), l.lineTotal());
+                    l.getQuantity(), l.getUnitPrice(),
+                    l.getDiscountPct(), l.discountAmount(), l.lineTotal());
         }
     }
 
@@ -91,6 +102,9 @@ public final class SalesOrderDtos {
             String cancelReason,
             String createdBy,
             String notes,
+            BigDecimal subtotal,
+            BigDecimal totalDiscounts,
+            BigDecimal shippingCost,
             BigDecimal total,
             List<LineResponse> lines,
             UUID invoiceId,
@@ -111,6 +125,8 @@ public final class SalesOrderDtos {
                     so.getChannel(), so.getStatus(),
                     so.getDeliveryMethod(), so.getDeliveryAddress(), so.getCancelReason(),
                     so.getCreatedBy(), so.getNotes(),
+                    so.subtotal(), so.totalDiscounts(),
+                    so.getShippingCost() != null ? so.getShippingCost() : BigDecimal.ZERO,
                     so.total(),
                     so.getLines().stream().filter(l -> l.getDeletedAt() == null)
                             .map(LineResponse::from).toList(),

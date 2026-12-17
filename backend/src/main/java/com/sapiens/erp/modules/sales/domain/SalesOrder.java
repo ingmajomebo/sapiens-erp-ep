@@ -113,10 +113,25 @@ public class SalesOrder extends AuditableEntity {
         lines.add(line);
     }
 
-    public BigDecimal total() {
+    /** Suma de las líneas vivas ya con su descuento aplicado, sin domicilio. */
+    public BigDecimal subtotal() {
         return lines.stream()
+                .filter(l -> l.getDeletedAt() == null)
                 .map(SalesOrderLine::lineTotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Descuento total concedido en las líneas vivas. */
+    public BigDecimal totalDiscounts() {
+        return lines.stream()
+                .filter(l -> l.getDeletedAt() == null)
+                .map(SalesOrderLine::discountAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Lo que paga el cliente: líneas con descuento más el domicilio. */
+    public BigDecimal total() {
+        return subtotal().add(shippingCost != null ? shippingCost : BigDecimal.ZERO);
     }
 
     public void transitionTo(SalesOrderStatus target) {

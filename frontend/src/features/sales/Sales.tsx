@@ -31,6 +31,12 @@ const DELIVERY_LABELS: Record<DeliveryMethod, string> = {
   PICKUP: '🏪 Recogida en local', DELIVERY: '🛵 Domicilio',
 }
 
+/** Campo numérico del formulario: vacío o ilegible cuenta como cero. */
+const num = (v: string) => {
+  const n = parseFloat(v)
+  return Number.isFinite(n) ? n : 0
+}
+
 /** Transiciones del ciclo operativo (espejo del backend). */
 const NEXT_ACTIONS: Partial<Record<SalesOrderStatus, { status: SalesOrderStatus; label: string }>> = {
   PENDING: { status: 'PREPARING', label: '▶ Preparar' },
@@ -120,10 +126,32 @@ function OrderDetailModal({ order, onClose }: { order: SalesOrderDto; onClose: (
               padding: '9px 14px', fontSize: 13.5,
               borderBottom: i < order.lines.length - 1 ? '1px solid var(--border)' : 'none',
             }}>
-              <span><b>{l.quantity}</b> × {l.productName}</span>
+              <span>
+                <b>{l.quantity}</b> × {l.productName}
+                {l.discountPct > 0 && (
+                  <span style={{ color: 'var(--pos)', fontWeight: 600, marginLeft: 6 }}>
+                    −{l.discountPct}%
+                  </span>
+                )}
+              </span>
               <span style={{ fontWeight: 600 }}>{formatCOP(l.lineTotal)}</span>
             </div>
           ))}
+          {(order.totalDiscounts > 0 || order.shippingCost > 0) && (
+            <div style={{ padding: '8px 14px', fontSize: 12.5, color: 'var(--text-2)', borderTop: '1px solid var(--border)' }}>
+              {order.totalDiscounts > 0 && (
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Descuento concedido</span>
+                  <span style={{ color: 'var(--pos)' }}>−{formatCOP(order.totalDiscounts)}</span>
+                </div>
+              )}
+              {order.shippingCost > 0 && (
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Domicilio</span><span>{formatCOP(order.shippingCost)}</span>
+                </div>
+              )}
+            </div>
+          )}
           <div style={{
             display: 'flex', justifyContent: 'space-between', padding: '10px 14px',
             fontWeight: 800, fontSize: 14, background: 'var(--surface-2)',
@@ -202,7 +230,9 @@ function NewOrderModal({ onClose }: { onClose: () => void }) {
   const [notes, setNotes] = useState('')
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('PICKUP')
   const [deliveryAddress, setDeliveryAddress] = useState('')
-  const [lines, setLines] = useState<{ productId: string; quantity: string }[]>([{ productId: '', quantity: '' }])
+  const [shippingCost, setShippingCost] = useState('')
+  const [lines, setLines] = useState<{ productId: string; quantity: string; discountPct: string }[]>(
+    [{ productId: '', quantity: '', discountPct: '' }])
 
   const { data: productsPage } = useQuery({ queryKey: ['products'], queryFn: () => productApi.listAll() })
   const { data: customers = [] } = useQuery({ queryKey: ['customers'], queryFn: customerApi.listAll })
@@ -215,9 +245,14 @@ function NewOrderModal({ onClose }: { onClose: () => void }) {
       notes: notes.trim() || undefined,
       deliveryMethod,
       deliveryAddress: deliveryMethod === 'DELIVERY' ? deliveryAddress.trim() : undefined,
+      shippingCost: deliveryMethod === 'DELIVERY' ? num(shippingCost) : 0,
       lines: lines
         .filter(l => l.productId && parseFloat(l.quantity) > 0)
-        .map(l => ({ productId: l.productId, quantity: parseFloat(l.quantity) })),
+        .map(l => ({
+          productId: l.productId,
+          quantity: parseFloat(l.quantity),
+          discountPct: num(l.discountPct),
+        })),
     }),
     onSuccess: order => {
       invalidarVentas(qc)
@@ -232,10 +267,17 @@ function NewOrderModal({ onClose }: { onClose: () => void }) {
   })
 
   const validLines = lines.filter(l => l.productId && parseFloat(l.quantity) > 0)
-  const total = validLines.reduce((acc, l) => {
+  const bruto = validLines.reduce((acc, l) => {
     const p = products.find(pr => pr.id === l.productId)
     return acc + (p?.salePrice ?? 0) * parseFloat(l.quantity)
   }, 0)
+  const descuento = validLines.reduce((acc, l) => {
+    const p = products.find(pr => pr.id === l.productId)
+    return acc + (p?.salePrice ?? 0) * parseFloat(l.quantity) * (num(l.discountPct) / 100)
+  }, 0)
+  const domicilio = deliveryMethod === 'DELIVERY' ? num(shippingCost) : 0
+  const total = bruto - descuento + domicilio
+  const descuentoFueraDeRango = lines.some(l => num(l.discountPct) < 0 || num(l.discountPct) > 100)
   const deliveryOk = deliveryMethod === 'PICKUP' || deliveryAddress.trim() !== ''
 
   return (
@@ -288,9 +330,12 @@ function NewOrderModal({ onClose }: { onClose: () => void }) {
           ))}
         </div>
         {deliveryMethod === 'DELIVERY' && (
-          <div style={{ marginBottom: 14 }}>
-            <input style={inputStyle} placeholder="Dirección de entrega *" value={deliveryAddress}
+          <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+            <input style={{ ...inputStyle, flex: 1 }} placeholder="Dirección de entrega *" value={deliveryAddress}
               onChange={e => setDeliveryAddress(e.target.value)} />
+            <input style={{ ...inputStyle, width: 130 }} type="number" min="0" step="500"
+              placeholder="Domicilio $" value={shippingCost}
+              onChange={e => setShippingCost(e.target.value)} />
           </div>
         )}
 
@@ -307,9 +352,12 @@ function NewOrderModal({ onClose }: { onClose: () => void }) {
                 ...products.map(p => ({ value: p.id, label: `${p.name} — ${formatCOP(p.salePrice ?? 0)}` })),
               ]}
             />
-            <input style={{ ...inputStyle, width: 90 }} type="number" min="0" step="0.5" placeholder="Cant."
+            <input style={{ ...inputStyle, width: 82 }} type="number" min="0" step="0.5" placeholder="Cant."
               value={line.quantity}
               onChange={e => setLines(ls => ls.map((l, j) => j === i ? { ...l, quantity: e.target.value } : l))} />
+            <input style={{ ...inputStyle, width: 78 }} type="number" min="0" max="100" step="5" placeholder="% dto"
+              value={line.discountPct}
+              onChange={e => setLines(ls => ls.map((l, j) => j === i ? { ...l, discountPct: e.target.value } : l))} />
             {lines.length > 1 && (
               <button onClick={() => setLines(ls => ls.filter((_, j) => j !== i))}
                 style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)' }}>🗑️</button>
@@ -317,7 +365,7 @@ function NewOrderModal({ onClose }: { onClose: () => void }) {
           </div>
         ))}
         <GhostBtn style={{ fontSize: 12, padding: '5px 10px', marginBottom: 14 }}
-          onClick={() => setLines(ls => [...ls, { productId: '', quantity: '' }])}>
+          onClick={() => setLines(ls => [...ls, { productId: '', quantity: '', discountPct: '' }])}>
           + Añadir línea
         </GhostBtn>
 
@@ -326,10 +374,23 @@ function NewOrderModal({ onClose }: { onClose: () => void }) {
           <textarea style={{ ...inputStyle, minHeight: 52, resize: 'vertical' }} value={notes} onChange={e => setNotes(e.target.value)} />
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: 14, fontWeight: 700 }}>Total: {formatCOP(total)}</span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16 }}>
+          <div style={{ fontSize: 12.5, color: 'var(--text-2)', lineHeight: 1.7 }}>
+            {(descuento > 0 || domicilio > 0) && (
+              <>
+                <div>Subtotal <b style={{ color: 'var(--text)' }}>{formatCOP(bruto)}</b></div>
+                {descuento > 0 && (
+                  <div style={{ color: 'var(--pos)' }}>Descuento − {formatCOP(descuento)}</div>
+                )}
+                {domicilio > 0 && <div>Domicilio {formatCOP(domicilio)}</div>}
+              </>
+            )}
+            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
+              Total: {formatCOP(total)}
+            </div>
+          </div>
           <PrimaryBtn
-            disabled={validLines.length === 0 || !deliveryOk || createMut.isPending}
+            disabled={validLines.length === 0 || !deliveryOk || descuentoFueraDeRango || createMut.isPending}
             onClick={() => createMut.mutate()}
           >
             {createMut.isPending ? 'Creando…' : 'Crear pedido'}

@@ -173,6 +173,7 @@ public final class SalesInvoiceDtos {
             BigDecimal subtotal,
             BigDecimal totalDiscounts,
             BigDecimal totalTaxes,
+            BigDecimal shippingCost,
             Map<String, BigDecimal> taxesByRate,
             int creditTermDays,
             InvoicePaymentMethod paymentMethod,

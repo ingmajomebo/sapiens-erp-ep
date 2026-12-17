@@ -91,6 +91,28 @@ public class MatiasPayloadMapper {
                     lineTaxes));
         }
 
+        // El domicilio no es una línea de la factura en el ERP, pero la DIAN
+        // valida que el total declarado sea la suma de los renglones: si se
+        // deja fuera, el proveedor rechaza el documento sin decir por qué.
+        // Viaja como un renglón de servicio sin IVA.
+        BigDecimal shipping = money(invoice.getShippingCost() == null
+                ? BigDecimal.ZERO : invoice.getShippingCost());
+        if (shipping.compareTo(BigDecimal.ZERO) > 0) {
+            mappedLines.add(new MatiasDtos.Line(
+                    "1",
+                    MatiasCatalog.UNIT_MUTUALLY_DEFINED,
+                    plain(shipping),
+                    false,
+                    "Domicilio",
+                    "DOMICILIO",
+                    MatiasCatalog.ITEM_IDENTIFICATION_INTERNAL,
+                    MatiasCatalog.REFERENCE_PRICE_REAL,
+                    plain(shipping),
+                    "1",
+                    null));
+            baseTotal = baseTotal.add(shipping);
+        }
+
         BigDecimal payable = baseTotal.add(taxTotal);
 
         List<MatiasDtos.Tax> documentTaxes = taxesByRate.isEmpty() ? null

@@ -124,6 +124,9 @@ public class SalesInvoicePdfService {
         totalRow(totals, "Subtotal", cop(inv.getSubtotal()), false);
         totalRow(totals, "Descuentos", "-" + cop(inv.getTotalDiscounts()), false);
         taxes.forEach((k, v) -> totalRow(totals, k, cop(v), false));
+        if (inv.getShippingCost() != null && inv.getShippingCost().compareTo(BigDecimal.ZERO) > 0) {
+            totalRow(totals, "Domicilio", cop(inv.getShippingCost()), false);
+        }
         totalRow(totals, "TOTAL", cop(inv.getTotal()), true);
         totalRow(totals, "Pagado", cop(paid), false);
         totalRow(totals, "Saldo", cop(inv.getTotal().subtract(paid)), false);

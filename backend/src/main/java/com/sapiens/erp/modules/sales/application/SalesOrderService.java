@@ -63,7 +63,8 @@ public class SalesOrderService {
         SalesOrder order = SalesOrder.create(nextOrderNumber(), customer,
                 SalesChannel.ADMIN, currentPrincipal(), null, req.notes(),
                 req.deliveryMethod(), req.deliveryAddress());
-        addValidatedLines(order, req.lines());
+        order.setShippingCost(normalizeShipping(req.shippingCost()));
+        addValidatedLines(order, req.lines(), true);
         return OrderResponse.from(orderRepository.save(order));
     }
 
@@ -76,7 +77,8 @@ public class SalesOrderService {
         SalesOrder order = SalesOrder.create(nextOrderNumber(), customer,
                 SalesChannel.PUBLIC, null, link, req.notes(),
                 req.deliveryMethod(), req.deliveryAddress());
-        addValidatedLines(order, req.lines());
+        // El descuento NO se acepta por este canal: lo pacta quien vende, no quien compra.
+        addValidatedLines(order, req.lines(), false);
         return OrderResponse.from(orderRepository.save(order));
     }
 
@@ -108,7 +110,11 @@ public class SalesOrderService {
 
     // ── Reglas de creación (REQ-VEN-001) ──────────────────────────────────────
 
-    private void addValidatedLines(SalesOrder order, List<LineRequest> lines) {
+    /**
+     * @param allowDiscount solo el canal administrativo puede pactar descuento;
+     *                      por el enlace público se ignora lo que venga.
+     */
+    private void addValidatedLines(SalesOrder order, List<LineRequest> lines, boolean allowDiscount) {
         if (lines == null || lines.isEmpty()) {
             throw new IllegalArgumentException("El pedido debe contener al menos una línea de producto");
         }
@@ -120,9 +126,26 @@ public class SalesOrderService {
                     .filter(Product::isActive)
                     .orElseThrow(() -> new IllegalArgumentException(
                             "El producto no existe en el catálogo activo: " + line.productId()));
-            order.addLine(SalesOrderLine.create(product, line.quantity()));
+            BigDecimal discount = allowDiscount ? normalizeDiscount(line.discountPct()) : BigDecimal.ZERO;
+            order.addLine(SalesOrderLine.create(product, line.quantity(), discount));
         }
         // Nota MVP: no se descuenta stock en la creación del pedido (pendiente de Gherkin)
+    }
+
+    private BigDecimal normalizeDiscount(BigDecimal pct) {
+        if (pct == null) return BigDecimal.ZERO;
+        if (pct.compareTo(BigDecimal.ZERO) < 0 || pct.compareTo(BigDecimal.valueOf(100)) > 0) {
+            throw new IllegalArgumentException("El descuento de la línea debe estar entre 0 y 100");
+        }
+        return pct;
+    }
+
+    private BigDecimal normalizeShipping(BigDecimal cost) {
+        if (cost == null) return BigDecimal.ZERO;
+        if (cost.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("El valor del domicilio no puede ser negativo");
+        }
+        return cost;
     }
 
     private Customer resolveCustomer(UUID customerId, String contactName, String email, String phone) {

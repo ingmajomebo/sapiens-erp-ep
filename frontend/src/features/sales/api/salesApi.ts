@@ -13,7 +13,11 @@ export interface SalesOrderLineDto {
   productId: string
   productName: string
   quantity: number
+  /** Precio de lista del catálogo: no se pisa al dar descuento. */
   unitPrice: number
+  discountPct: number
+  discountAmount: number
+  /** Lo que se cobra: lista menos descuento. */
   lineTotal: number
 }
 
@@ -30,6 +34,11 @@ export interface SalesOrderDto {
   cancelReason: string | null
   createdBy: string | null
   notes: string | null
+  /** Suma de las líneas ya con descuento, sin domicilio. */
+  subtotal: number
+  totalDiscounts: number
+  shippingCost: number
+  /** Lo que paga el cliente: subtotal + domicilio. */
   total: number
   lines: SalesOrderLineDto[]
   invoiceId: string | null
@@ -120,6 +129,7 @@ export interface InvoiceDetailDto {
   subtotal: number
   totalDiscounts: number
   totalTaxes: number
+  shippingCost: number
   taxesByRate: Record<string, number>
   creditTermDays: number
   paymentMethod: InvoicePaymentMethod | null
@@ -157,7 +167,8 @@ export interface CreateSalesOrderDto {
   notes?: string
   deliveryMethod?: DeliveryMethod
   deliveryAddress?: string
-  lines: { productId: string; quantity: number }[]
+  shippingCost?: number
+  lines: { productId: string; quantity: number; discountPct?: number }[]
 }
 
 export interface PublicProductDto {
