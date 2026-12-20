@@ -583,6 +583,9 @@ function ProductDetailPage({ product, currentStock, stockStatus, warehouseStocks
   const [barcode, setBarcode] = useState(product.barcode ?? '')
   const [productType, setProductType] = useState<ProductType>(product.productType ?? 'CONSUMER_GOOD')
   const [status, setStatus] = useState<ProductStatus>(product.status)
+  const [purchaseCost, setPurchaseCost] = useState(String(product.purchaseCost ?? ''))
+  const cost = purchaseCost === '' ? null : Number(purchaseCost)
+  const invalidCost = cost === null ? product.purchaseCost != null : !Number.isFinite(cost) || cost < 0
   const [salePrice, setSalePrice] = useState(product.salePrice != null ? String(product.salePrice) : '')
   const [minimumStock, setMinimumStock] = useState(product.minimumStock != null ? String(product.minimumStock) : '0')
   const [inventoryTracking, setInventoryTracking] = useState(product.inventoryTrackingEnabled)
@@ -619,6 +622,8 @@ function ProductDetailPage({ product, currentStock, stockStatus, warehouseStocks
       list.push({ field: 'Tipo de producto', from: PRODUCT_TYPE_LABELS[product.productType ?? 'CONSUMER_GOOD'] ?? '—', to: PRODUCT_TYPE_LABELS[productType] ?? productType })
     if (status !== product.status)
       list.push({ field: 'Estado', from: STATUS_LABELS[product.status] ?? product.status, to: STATUS_LABELS[status] ?? status })
+    if (cost != null && cost !== product.purchaseCost && !invalidCost)
+      list.push({ field: 'Costo de compra', from: product.purchaseCost == null ? 'Sin definir' : formatCOP(product.purchaseCost), to: formatCOP(cost) })
     const origPrice = product.salePrice ?? 0
     const newPrice = salePrice !== '' ? parseFloat(salePrice) : 0
     if (Math.abs(newPrice - origPrice) > 0.001)
@@ -647,7 +652,7 @@ function ProductDetailPage({ product, currentStock, stockStatus, warehouseStocks
       list.push({ field: 'Almacén', from: fromName, to: toName })
     }
     return list
-  }, [name, description, categoryId, subcategoryId, sku, barcode, productType, status, salePrice, minimumStock, inventoryTracking, transfInput, transfOutput, unitOfMeasure, warehouseId, product, categories, subcategories, warehouseList])
+  }, [name, description, categoryId, subcategoryId, sku, barcode, productType, status, cost, invalidCost, salePrice, minimumStock, inventoryTracking, transfInput, transfOutput, unitOfMeasure, warehouseId, product, categories, subcategories, warehouseList])
 
   const isDirty = changes.length > 0
 
@@ -697,6 +702,7 @@ function ProductDetailPage({ product, currentStock, stockStatus, warehouseStocks
   const untracked = Math.max(0, currentStock - trackedTotal)
 
   function handleSaveClick() {
+    if (invalidCost) { setFormError('Ingresa un costo de compra mayor o igual a cero'); setTab('edit'); return }
     if (!name.trim()) { setFormError('El nombre es requerido'); setTab('edit'); return }
     if (!categoryId) { setFormError('La categoría es requerida'); setTab('edit'); return }
     setFormError(null)
@@ -720,6 +726,7 @@ function ProductDetailPage({ product, currentStock, stockStatus, warehouseStocks
       subcategoryId: subcategoryId || null,
       unitOfMeasure,
       productType,
+      purchaseCost: cost !== product.purchaseCost ? cost : undefined,
       salePrice: salePrice !== '' ? parseFloat(salePrice) : 0,
       defaultWarehouse: product.defaultWarehouse ?? '',
       warehouseId: warehouseId || null,
@@ -910,6 +917,7 @@ function ProductDetailPage({ product, currentStock, stockStatus, warehouseStocks
               Costos
             </div>
             {[
+              ['Costo de compra', product.purchaseCost != null ? formatCOP(product.purchaseCost) : '—'],
               ['Costo promedio', product.averageCost != null ? formatCOP(product.averageCost) : '—'],
               ['Último costo', product.purchaseCostLast != null ? formatCOP(product.purchaseCostLast) : '—'],
               ['Precio de venta', product.salePrice != null ? formatCOP(product.salePrice) : '—'],
@@ -1040,6 +1048,15 @@ function ProductDetailPage({ product, currentStock, stockStatus, warehouseStocks
                       })),
                     ]}
                   />
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  <label style={labelStyle} htmlFor="product-cost">Costo de compra ($)</label>
+                  <input id="product-cost" style={inputStyle} type="number" min="0" step="any"
+                    value={purchaseCost} onChange={e => setPurchaseCost(e.target.value)} placeholder="Sin definir" />
+                  <small style={{ color: 'var(--muted)' }}>
+                    {invalidCost ? 'Ingresa un costo mayor o igual a cero.' : 'Costo de referencia por unidad. Los costos de los lotes y el promedio se conservan.'}
+                  </small>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>

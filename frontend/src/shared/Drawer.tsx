@@ -153,6 +153,7 @@ function ProductForm() {
   const [productType, setProductType] = useState<ProductType | ''>('')
 
   // Section 2: Prices
+  const [purchaseCost, setPurchaseCost] = useState('')
   const [salePrice, setSalePrice] = useState('')
 
   // Section 3: Inventory config
@@ -273,6 +274,7 @@ function ProductForm() {
     if (!name.trim()) errors.name = 'El nombre del producto es requerido'
     if (!categoryId) errors.categoryId = 'La categoría es requerida'
     if (!productType) errors.productType = 'El tipo de producto es requerido'
+    if (purchaseCost && !(Number(purchaseCost) >= 0)) errors.purchaseCost = 'Ingresa un costo mayor o igual a cero'
     if (!salePrice) errors.salePrice = 'El precio de venta es requerido'
     if (!defaultWarehouse) errors.defaultWarehouse = 'El almacén de almacenamiento es requerido'
 
@@ -289,6 +291,7 @@ function ProductForm() {
       subcategoryId: subcategoryId || null,
       unitOfMeasure,
       productType: productType as ProductType,
+      purchaseCost: purchaseCost === '' ? null : Number(purchaseCost),
       salePrice: parseFloat(salePrice),
       warehouseId: selectedWarehouse?.id ?? null,
       defaultWarehouse: selectedWarehouse?.name ?? defaultWarehouse.trim(),
@@ -422,15 +425,11 @@ function ProductForm() {
             onChange={(e) => { setSalePrice(e.target.value); clearError('salePrice') }}
           />
         </Field>
-        <div style={{
-          background: 'color-mix(in srgb, var(--accent) 7%, transparent)',
-          border: '1px solid color-mix(in srgb, var(--accent) 20%, transparent)',
-          borderRadius: 8, padding: '9px 13px', fontSize: 12, color: 'var(--muted)',
-          display: 'flex', alignItems: 'flex-start', gap: 7,
-        }}>
-          <span style={{ fontSize: 14, flexShrink: 0 }}>ℹ️</span>
-          <span>El costo de compra no se registra aquí — se guarda automáticamente en cada orden de compra. Puedes ver el historial de precios pagados en el detalle del producto.</span>
-        </div>
+        <Field label="Costo de compra de referencia" error={formErrors.purchaseCost}>
+          <input style={inputStyle} aria-label="Costo de compra de referencia" type="number" min="0" step="any"
+            placeholder="Opcional" value={purchaseCost}
+            onChange={e => { setPurchaseCost(e.target.value); clearError('purchaseCost') }} />
+        </Field>
         <Field label="Categoría fiscal">
           <select style={selectStyle} disabled>
             <option value="">— Opcional (próximamente)</option>
