@@ -11,7 +11,7 @@
  * en el teléfono del cliente.
  */
 
-const CACHE = 'encanto-pedido-v2'
+const CACHE = 'encanto-pedido-v3'
 
 /* Lo que se guarda al instalar: solo lo propio de esta carpeta. Los bundles de
    la aplicación llevan hash en el nombre y se van guardando al vuelo. */
@@ -20,6 +20,7 @@ const BASE = [
   '/pedido/icono-192.png',
   '/pedido/icono-512.png',
   '/pedido/icono-maskable.png',
+  '/pedido/logotipo.png',
 ]
 
 self.addEventListener('install', event => {

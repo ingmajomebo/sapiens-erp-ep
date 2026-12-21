@@ -100,3 +100,29 @@ export function IconoCerrar({ size = 17 }: IconoProps) {
     </svg>
   )
 }
+
+// ─── Logotipo ─────────────────────────────────────────────────────────────────
+
+/*
+ * El logotipo no es un icono: no se recolorea ni se redibuja. Va como archivo
+ * porque su tipografía, Coastal Hand, está reservada a la identidad y no se
+ * puede componer con la del sitio.
+ *
+ * Esta es la versión de dos tintas para fondo oscuro que fija el manual —pez en
+ * pacific sunset, palabra en sunlight charm—, y por eso solo debe ponerse sobre
+ * deep aqua. Sobre fondo claro la palabra desaparecería.
+ *
+ * El manual pide no bajar de 2 × 1,20 cm, unos 76 px de ancho; `alto` nunca
+ * debería quedar por debajo de 46.
+ */
+export function Logotipo({ alto = 46 }: { alto?: number }) {
+  return (
+    <img
+      src="/pedido/logotipo.png"
+      alt="Encanto Pacífico"
+      width={Math.round(alto * (560 / 336))}
+      height={alto}
+      style={{ display: 'block', height: alto, width: 'auto' }}
+    />
+  )
+}

@@ -9,7 +9,7 @@ import { useFuentesDeLaMarca } from './fuentesDeLaMarca'
 import { UNIT_LABELS, MARCA, CSS } from './pedidoKit'
 import {
   IconoPez, IconoBarco, IconoCuchillo, IconoMoto, IconoTienda,
-  IconoCompartir, IconoAnadir, IconoCheck, IconoCerrar,
+  IconoCompartir, IconoAnadir, IconoCheck, IconoCerrar, Logotipo,
 } from './pedidoIconos'
 
 /**
@@ -388,10 +388,7 @@ export function PublicOrderPage({ token }: { token: string }) {
       <header className="lp-hero">
         <div className="lp-hero-inner">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-              <IconoPez size={22} />
-              <span style={{ fontWeight: 700, fontSize: 15, letterSpacing: '0.12em' }}>{sf('brand_name', MARCA.nombre)}</span>
-            </div>
+            <Logotipo alto={58} />
             <span className="lp-eyebrow" style={{ color: 'var(--ep-on-aqua-muted)' }}>
               {catalog.label ?? 'Pedidos en línea'}
             </span>
@@ -717,10 +714,7 @@ export function PublicOrderPage({ token }: { token: string }) {
       <footer style={{ background: 'var(--ep-deep-aqua)', color: 'var(--ep-on-aqua-muted)', marginTop: 30 }}>
         <div className="lp-section" style={{ padding: '30px 24px 34px', display: 'flex', flexWrap: 'wrap', gap: 26, justifyContent: 'space-between' }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9, color: 'var(--ep-white)', marginBottom: 8 }}>
-              <IconoPez size={19} />
-              <span style={{ fontWeight: 700, letterSpacing: '0.12em' }}>{sf('brand_name', MARCA.nombre)}</span>
-            </div>
+            <div style={{ marginBottom: 12 }}><Logotipo alto={48} /></div>
             <div className="lp-serif" style={{ fontSize: 13.5 }}>{sf('footer_tagline', MARCA.lema)}</div>
           </div>
           <div style={{ fontSize: 13, lineHeight: 1.9 }}>

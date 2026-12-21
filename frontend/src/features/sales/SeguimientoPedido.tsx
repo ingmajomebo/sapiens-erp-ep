@@ -2,8 +2,8 @@ import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { publicOrderApi, type EstadoSeguimiento, type SeguimientoPedidoDto } from './api/salesApi'
 import { formatCOP } from '../../shared/currency'
-import { CSS, MARCA } from './pedidoKit'
-import { IconoPez, IconoBarco, IconoCheck, IconoMoto, IconoTienda } from './pedidoIconos'
+import { CSS } from './pedidoKit'
+import { IconoBarco, IconoCheck, IconoMoto, IconoTienda, Logotipo } from './pedidoIconos'
 import { useFuentesDeLaMarca } from './fuentesDeLaMarca'
 
 /**
@@ -149,10 +149,7 @@ function Detalle({
 
       <header style={{ background: 'var(--ep-deep-aqua)', color: 'var(--ep-cream)' }}>
         <div className="lp-section" style={{ maxWidth: 620, padding: '26px 24px 30px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9, color: 'var(--ep-white)' }}>
-            <IconoPez size={19} />
-            <span style={{ fontWeight: 700, letterSpacing: '0.12em', fontSize: 13 }}>{MARCA.nombre}</span>
-          </div>
+          <Logotipo alto={46} />
           <div className="lp-eyebrow" style={{ color: 'var(--ep-on-aqua-muted)', marginTop: 20 }}>
             Pedido {pedido.number}
           </div>
