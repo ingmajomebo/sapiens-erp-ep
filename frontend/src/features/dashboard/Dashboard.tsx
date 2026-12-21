@@ -7,6 +7,7 @@ import { useAppStore } from '../../store/useAppStore'
 import {
   KpiCard, Card, CardHeader, StatusChip, GhostBtn, tableStyle, tdStyle, thStyle,
 } from '../../shared/helpers'
+import { pageStyle } from '../../shared/kit'
 import { formatCOP } from '../../shared/currency'
 import { salesInvoiceApi } from '../sales/api/salesApi'
 import { expensesApi } from '../finance/api/expensesApi'
@@ -133,9 +134,16 @@ export function Dashboard() {
     ? Math.ceil((new Date(iso + 'T00:00:00').getTime() - Date.now()) / 86400000) : null
 
   return (
-    <div style={{ padding: '24px 26px 40px', display: 'flex', flexDirection: 'column', gap: 18, animation: 'fadeUp 0.25s ease' }}>
-      <div style={{ fontSize: 13, color: 'var(--muted)' }}>
-        {new Date().toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+    <div style={{ ...pageStyle, gap: 18 }}>
+      <div>
+        <span style={{
+          display: 'inline-flex', alignItems: 'center',
+          fontSize: 12.5, color: 'var(--text-2)', fontWeight: 500,
+          background: 'var(--surface)', border: '1px solid var(--border)',
+          borderRadius: 100, padding: '5px 13px',
+        }}>
+          {new Date().toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+        </span>
       </div>
 
       {/* KPIs principales */}
@@ -147,14 +155,17 @@ export function Dashboard() {
         <KpiCard label="Valor de inventario" value={formatCOP(inventoryValue)} sub={`${valuedProducts} productos`} />
       </div>
 
-      {/* KPIs financieros */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14 }}>
-        <KpiCard label="Por cobrar" value={formatCOP(receivable)}
-          sub={overdue > 0 ? `${formatCOP(overdue)} vencido` : 'al día'} />
-        <KpiCard label="Por pagar" value={formatCOP(payable)} sub="a proveedores" />
-        <KpiCard label="Saldo en cuentas" value={formatCOP(cash)} sub={`${accounts.length} cuentas`} />
-        <KpiCard label="Facturas pendientes" value={String(openInvoices)} sub="emitidas sin pagar" />
-      </div>
+      {/* KPIs financieros — una sola franja dividida, no otras cuatro cajas
+          del mismo tamaño que las de arriba: con ocho tarjetas idénticas
+          ninguna cifra manda y la pantalla se lee como una cuadrícula. */}
+      <Card style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)' }}>
+        <Stat label="Por cobrar" value={formatCOP(receivable)}
+          sub={overdue > 0 ? `${formatCOP(overdue)} vencido` : 'al día'}
+          alerta={overdue > 0} />
+        <Stat label="Por pagar" value={formatCOP(payable)} sub="a proveedores" divisor />
+        <Stat label="Saldo en cuentas" value={formatCOP(cash)} sub={`${accounts.length} cuentas`} divisor />
+        <Stat label="Facturas pendientes" value={String(openInvoices)} sub="emitidas sin pagar" divisor />
+      </Card>
 
       {/* Gráficas */}
       <div style={{ display: 'grid', gridTemplateColumns: '1.7fr 1fr', gap: 14 }}>
@@ -188,7 +199,7 @@ export function Dashboard() {
           <div style={{ padding: '10px 14px', height: 240, display: 'flex', flexDirection: 'column' }}>
             {agingData.length === 0 ? (
               <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--muted)', fontSize: 13, textAlign: 'center' }}>
-                Sin cartera pendiente. 🎉
+                Sin cartera pendiente.
               </div>
             ) : (
               <>
@@ -282,7 +293,7 @@ export function Dashboard() {
           <CardHeader title="Facturas recientes" action={
             <GhostBtn onClick={() => setPage('invoicing')} style={{ fontSize: 11.5, padding: '5px 10px' }}>Ver todas</GhostBtn>
           } />
-          <table style={tableStyle}>
+          <table className="erp-table" style={tableStyle}>
             <thead><tr>
               <th style={thStyle}>Factura</th><th style={thStyle}>Cliente</th>
               <th style={{ ...thStyle, textAlign: 'right' }}>Total</th><th style={thStyle}>Estado</th>
@@ -305,7 +316,7 @@ export function Dashboard() {
           <CardHeader title="Compras recientes" action={
             <GhostBtn onClick={() => setPage('purchases')} style={{ fontSize: 11.5, padding: '5px 10px' }}>Ver todas</GhostBtn>
           } />
-          <table style={tableStyle}>
+          <table className="erp-table" style={tableStyle}>
             <thead><tr>
               <th style={thStyle}>Orden</th><th style={thStyle}>Proveedor</th>
               <th style={{ ...thStyle, textAlign: 'right' }}>Total</th><th style={thStyle}>Estado</th>
@@ -329,6 +340,34 @@ export function Dashboard() {
 }
 
 // ─── Piezas reutilizables ─────────────────────────────────────────────────────
+
+/** Una cifra dentro de la franja financiera. El divisor va a la izquierda
+ *  para que la primera columna no arranque con una línea suelta. */
+function Stat({ label, value, sub, divisor, alerta }: {
+  label: string
+  value: string
+  sub?: string
+  divisor?: boolean
+  alerta?: boolean
+}) {
+  return (
+    <div style={{
+      padding: '15px 18px',
+      borderLeft: divisor ? '1px solid var(--line)' : undefined,
+    }}>
+      <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--muted)', marginBottom: 6 }}>{label}</div>
+      <div style={{
+        fontSize: 19, fontWeight: 700, color: 'var(--text)',
+        letterSpacing: '-0.4px', fontVariantNumeric: 'tabular-nums',
+      }}>{value}</div>
+      {sub && (
+        <div style={{ fontSize: 11.5, marginTop: 4, color: alerta ? 'var(--neg)' : 'var(--muted)', fontWeight: alerta ? 600 : 400 }}>
+          {sub}
+        </div>
+      )}
+    </div>
+  )
+}
 
 function Legend({ swatch, text }: { swatch: string; text: string }) {
   return (

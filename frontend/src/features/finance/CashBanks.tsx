@@ -279,7 +279,7 @@ function MovementsModal({ account, onClose }: { account: FinancialAccountDto; on
                 : 'Sin movimientos que coincidan con los filtros.'}
             </div>
           ) : (
-            <table style={{ ...tableStyle, fontSize: 12.5 }}>
+            <table className="erp-table" style={{ ...tableStyle, fontSize: 12.5 }}>
               <thead>
                 <tr>
                   <th style={thStyle}>Fecha</th>

@@ -145,13 +145,32 @@ sistema ya tiene su kit; inventar otro produce pantallas que desentonan.
 
 | Necesito | Usar | Nunca |
 |----------|------|-------|
-| Contenedor | `<Card>` / `<CardHeader>` | un `div` con borde propio |
+| Contenedor de página | `pageStyle` (`shared/kit.ts`) | repetir el padding a mano |
+| Contenedor | `<Card>` / `<CardHeader title subtitle>` | un `div` con borde propio |
 | Cifra destacada | `<KpiCard>` | maquetar la métrica a mano |
 | Estado | `<StatusChip>` | una píldora con colores propios |
 | Botones | `<PrimaryBtn>` / `<GhostBtn>` | `<button style={...}>` |
 | Desplegable | `<Select>` | `<select>` nativo |
-| Tabla | `tableStyle`, `thStyle`, `tdStyle` | estilos propios |
+| Tabla | `<table className="erp-table" style={tableStyle}>` + `thStyle`, `tdStyle` | estilos propios |
+| Filtros sobre una tabla | `<TableToolbar>` | una fila de filtros suelta |
+| Contador de registros | `<CountPill>` | texto suelto |
+| Columna ordenable | `<SortableTh>` + `useSort` / `compareBy` (`shared/kit.ts`) | ordenar a mano en cada pantalla |
+| Tabla sin filas | `<EmptyState>` | una celda con «Sin datos» |
+| Iniciales de una persona | `<Avatar>` | un círculo propio |
 | Paginación | `<PaginationFooter>` | paginador propio |
+
+**La clase `erp-table` es obligatoria en todo `<table>`.** Aporta lo que un
+objeto de estilos inline no puede: `:hover` de fila, encabezado pegajoso y
+foco de teclado. Las filas que abren un detalle llevan además
+`className="is-clickable"`; las celdas de dinero, `className="num"`.
+
+**El menú lateral es oscuro en los dos temas.** Sus colores salen de los
+tokens `--sidebar*`, que no cambian con el tema. Dentro del menú no usar
+`--text`, `--muted` ni `--faint`: no contrastan contra ese fondo.
+
+**Sin emoji en la interfaz.** Cambian de dibujo en cada sistema operativo y
+traen su propio color. Para iconos de celda, un `<svg>` de 13 px con
+`stroke="currentColor"`, como los del menú lateral.
 
 **El título de la página lo pone `Topbar`**, desde `titleKeys`/`subtitleKeys`.
 Repetirlo dentro de la pantalla lo muestra dos veces.
@@ -226,6 +245,8 @@ El directorio `sapiens-erp/docs/wiki/` es la fuente de verdad. Abrir la carpeta 
 - Agregar lógica de negocio a controllers
 - Usar `any` en TypeScript sin justificación explícita
 - Escribir botones, tarjetas o chips propios existiendo los de `shared/helpers.tsx`
+- Escribir un `<table>` sin `className="erp-table"`
+- Poner emoji en la interfaz — iconos SVG con `currentColor`
 - Poner colores literales (`#0a7`) o respaldos (`var(--pos, #0a7)`) en vez de tokens
 - Repetir el título de la página dentro de la pantalla — lo pone `Topbar`
 - Crear una abstracción para resolver un problema que solo ocurre una vez

@@ -236,7 +236,7 @@ function DevolucionModal({ onClose }: { onClose: () => void }) {
             </div>
 
             {borrador.lines.length > 0 && (
-              <table style={tableStyle}>
+              <table className="erp-table" style={tableStyle}>
                 <thead>
                   <tr>
                     <th style={thStyle}>Producto</th>
@@ -350,7 +350,7 @@ export function PurchaseReturns() {
           </div>
         )}
         {devoluciones.length > 0 && (
-          <table style={tableStyle}>
+          <table className="erp-table" style={tableStyle}>
             <thead>
               <tr>
                 <th style={thStyle}>Número</th>

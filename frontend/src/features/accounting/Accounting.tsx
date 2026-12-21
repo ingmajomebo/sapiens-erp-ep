@@ -114,7 +114,7 @@ export function Accounting() {
           <CardHeader title={t.ac_ar_title} action={
             <GhostBtn style={{ fontSize: 11.5, padding: '5px 10px' }}>{t.btn_view_all}</GhostBtn>
           } />
-          <table style={tableStyle}>
+          <table className="erp-table" style={tableStyle}>
             <thead>
               <tr>
                 <th style={thStyle}>{t.th_customer}</th>
@@ -145,7 +145,7 @@ export function Accounting() {
           <CardHeader title={t.ac_ap_title} action={
             <GhostBtn style={{ fontSize: 11.5, padding: '5px 10px' }}>{t.btn_view_all}</GhostBtn>
           } />
-          <table style={tableStyle}>
+          <table className="erp-table" style={tableStyle}>
             <thead>
               <tr>
                 <th style={thStyle}>{t.th_vendor}</th>
@@ -178,7 +178,7 @@ export function Accounting() {
         <CardHeader title={t.ac_recent_mov} action={
           <GhostBtn style={{ fontSize: 11.5, padding: '5px 10px' }}>{t.btn_export}</GhostBtn>
         } />
-        <table style={tableStyle}>
+        <table className="erp-table" style={tableStyle}>
           <thead>
             <tr>
               <th style={thStyle}>{t.th_date}</th>

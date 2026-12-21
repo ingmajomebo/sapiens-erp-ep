@@ -197,7 +197,7 @@ function APModal({ ap, mode: initMode, onClose }: {
                 Sin pagos registrados aún.
               </div>
             ) : (
-              <table style={{ ...tableStyle, fontSize: 12.5 }}>
+              <table className="erp-table" style={{ ...tableStyle, fontSize: 12.5 }}>
                 <thead>
                   <tr>
                     {['Fecha', 'Monto', 'Método', 'Cuenta origen', 'Referencia'].map(h => (
@@ -549,7 +549,7 @@ export function AccountsPayablePage() {
               No hay facturas con este filtro.
             </div>
           ) : (
-            <table style={tableStyle}>
+            <table className="erp-table" style={tableStyle}>
               <thead>
                 <tr>
                   <th style={thStyle}># Factura</th>

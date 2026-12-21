@@ -100,7 +100,7 @@ export function Transformations() {
 
         {docs.length > 0 && (
           <div style={{ overflowX: 'auto' }}>
-            <table style={tableStyle}>
+            <table className="erp-table" style={tableStyle}>
               <thead>
                 <tr>
                   <th style={thStyle}>Número</th>
@@ -348,7 +348,7 @@ function LineSection({ doc, side, title, hint, editable, onChanged }: {
       </div>
 
       <div style={{ overflowX: 'auto' }}>
-      <table style={tableStyle}>
+      <table className="erp-table" style={tableStyle}>
         <thead>
           <tr>
             <th style={thStyle}>Producto</th>

@@ -283,7 +283,7 @@ function DetalleConteo({ id, onVolver }: { id: string; onVolver: () => void }) {
           <div style={vacio}>Este conteo todavía no tiene productos.</div>
         )}
         {conteo.lines.length > 0 && (
-          <table style={tableStyle}>
+          <table className="erp-table" style={tableStyle}>
             <thead>
               <tr>
                 <th style={thStyle}>Producto</th>
@@ -418,7 +418,7 @@ export default function Stocktakes() {
             </div>
           )}
           {conteos.length > 0 && (
-            <table style={tableStyle}>
+            <table className="erp-table" style={tableStyle}>
               <thead>
                 <tr>
                   <th style={thStyle}>Número</th>

@@ -180,7 +180,7 @@ function CreditNoteModal({ invoice, onClose }: { invoice: SalesInvoiceDto; onClo
         )}
 
         {lineas.length > 0 && (
-          <table style={tableStyle}>
+          <table className="erp-table" style={tableStyle}>
             <thead>
               <tr>
                 <th style={thStyle}>Producto</th>
@@ -711,7 +711,7 @@ function InvoiceDetail({ invoiceId, onBack, onEmit, onPay, onCancel }: {
 
       {/* Líneas */}
       <div style={{ ...box, padding: 0, overflow: 'hidden' }}>
-        <table style={tableStyle}>
+        <table className="erp-table" style={tableStyle}>
           <thead>
             <tr>
               <th style={thStyle}>Descripción</th>
@@ -1095,7 +1095,7 @@ export function Invoicing() {
         </div>
 
         <div style={{ overflowX: 'auto' }}>
-          <table style={tableStyle}>
+          <table className="erp-table" style={tableStyle}>
             <thead>
               <tr>
                 <th style={{ ...thStyle, cursor: 'pointer' }} onClick={() => sortBy('invoiceNumber')}>Factura{sortIndicator('invoiceNumber')}</th>

@@ -96,7 +96,7 @@ export function Expenses() {
 
           {/* Table */}
           <div style={{ overflowX: 'auto' }}>
-            <table style={tableStyle}>
+            <table className="erp-table" style={tableStyle}>
               <thead>
                 <tr>
                   <th style={thStyle}>{t.th_date}</th>

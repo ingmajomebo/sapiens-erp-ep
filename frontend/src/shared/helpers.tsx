@@ -2,6 +2,7 @@ import React from 'react'
 import { Button } from './Button'
 import type { ButtonProps } from './Button'
 import { Select } from './Select'
+import type { SortState } from './kit'
 export { Select }
 export type { SelectOption, SelectProps } from './Select'
 
@@ -88,16 +89,27 @@ export function Card({ children, style }: { children: React.ReactNode; style?: R
 }
 
 // Card header
-export function CardHeader({ title, action }: { title: string; action?: React.ReactNode }) {
+export function CardHeader({ title, subtitle, action }: {
+  title: string
+  /** Segunda línea en gris. Da contexto sin competir con el título. */
+  subtitle?: string
+  action?: React.ReactNode
+}) {
   return (
     <div style={{
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'space-between',
-      padding: '16px 18px 12px',
+      gap: 12,
+      padding: subtitle ? '15px 18px 13px' : '16px 18px 12px',
       borderBottom: '1px solid var(--line)',
     }}>
-      <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>{title}</span>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 14, fontWeight: 650, color: 'var(--text)', letterSpacing: '-0.1px' }}>{title}</div>
+        {subtitle && (
+          <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{subtitle}</div>
+        )}
+      </div>
       {action}
     </div>
   )
@@ -208,7 +220,7 @@ export const tableStyle: React.CSSProperties = {
 
 export const thStyle: React.CSSProperties = {
   textAlign: 'left',
-  padding: '10px 14px',
+  padding: '11px 14px',
   fontSize: 11.5,
   fontWeight: 600,
   color: 'var(--muted)',
@@ -217,7 +229,7 @@ export const thStyle: React.CSSProperties = {
 }
 
 export const tdStyle: React.CSSProperties = {
-  padding: '11px 14px',
+  padding: '12px 14px',
   borderBottom: '1px solid var(--line)',
   color: 'var(--text-2)',
   fontSize: 13,
@@ -289,5 +301,130 @@ export function CategoryLegend({ items }: { items: { label: string; value: numbe
         </div>
       ))}
     </div>
+  )
+}
+
+// ─── Avatar con iniciales ──────────────────────────────────────────────
+const tileKeys = Object.keys(tileColors)
+
+/** Color estable a partir del texto: el mismo cliente sale siempre igual. */
+function tileFor(text: string): string {
+  let h = 0
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0
+  return tileKeys[h % tileKeys.length]
+}
+
+export function Avatar({ name, size = 28 }: { name: string; size?: number }) {
+  const limpio = name.trim()
+  const iniciales =
+    limpio.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join('') || '—'
+  return <Tile initial={iniciales} tile={tileFor(limpio)} size={size} />
+}
+
+// ─── Barra de herramientas de una tabla ────────────────────────────────
+/**
+ * Franja de filtros encima de una tabla: buscador, selectores y contador a
+ * la izquierda, acciones a la derecha. Tener fondo propio es lo que la
+ * separa de los datos; sueltos sobre la tarjeta, los filtros parecen parte
+ * de la primera fila.
+ */
+export function TableToolbar({ children, right }: {
+  children: React.ReactNode
+  right?: React.ReactNode
+}) {
+  return (
+    <div style={{
+      display: 'flex',
+      alignItems: 'center',
+      gap: 10,
+      flexWrap: 'wrap',
+      padding: '11px 14px',
+      /* --surface-2 es casi blanco: contra la tarjeta no se veía la franja.
+         --bg sí separa los filtros de los datos en los dos temas. */
+      background: 'var(--bg)',
+      borderBottom: '1px solid var(--border)',
+    }}>
+      {children}
+      {right && (
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
+          {right}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Contador de registros. Un número con forma de píldora se lee de un vistazo. */
+export function CountPill({ children }: { children: React.ReactNode }) {
+  return (
+    <span style={{
+      display: 'inline-flex',
+      alignItems: 'center',
+      padding: '3px 10px',
+      borderRadius: 100,
+      background: 'var(--accent-weak)',
+      color: 'var(--accent-text)',
+      fontSize: 12,
+      fontWeight: 600,
+      whiteSpace: 'nowrap',
+      fontVariantNumeric: 'tabular-nums',
+    }}>
+      {children}
+    </span>
+  )
+}
+
+// ─── Estado vacío ──────────────────────────────────────────────────────
+/**
+ * Lo que se ve cuando una tabla no tiene filas. Una celda con «Sin datos»
+ * no dice si falta cargar algo, si el filtro está de más, o si el sistema
+ * falló: el título dice qué pasa y la pista dice qué hacer.
+ */
+export function EmptyState({ title, hint, action }: {
+  title: string
+  hint?: string
+  action?: React.ReactNode
+}) {
+  return (
+    <div style={{
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 7,
+      padding: '56px 24px',
+      textAlign: 'center',
+      flex: 1,
+    }}>
+      <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-2)' }}>{title}</div>
+      {hint && (
+        <div style={{ fontSize: 12.5, color: 'var(--muted)', maxWidth: 380, lineHeight: 1.55 }}>
+          {hint}
+        </div>
+      )}
+      {action && <div style={{ marginTop: 9 }}>{action}</div>}
+    </div>
+  )
+}
+
+export function SortableTh<K extends string>({ field, label, sort, onSort, align, style }: {
+  field: K
+  label: string
+  sort: SortState<K>
+  onSort: (field: K) => void
+  align?: 'left' | 'right'
+  style?: React.CSSProperties
+}) {
+  const dir = sort.field === field ? sort.dir : undefined
+  return (
+    <th
+      style={{ ...thStyle, textAlign: align ?? 'left', ...style }}
+      aria-sort={dir ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+    >
+      <button type="button" className="erp-th-sort" data-dir={dir} onClick={() => onSort(field)}>
+        {label}
+        <span className="erp-th-arrow" aria-hidden="true">▲</span>
+      </button>
+    </th>
   )
 }

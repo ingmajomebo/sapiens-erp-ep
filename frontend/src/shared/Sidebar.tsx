@@ -169,13 +169,13 @@ function NavButton({ item, isActive, onClick }: { item: NavItem; isActive: boole
       style={{
         display: 'flex',
         alignItems: 'center',
-        gap: 9,
+        gap: 10,
         width: '100%',
         padding: '8px 10px',
         borderRadius: 8,
         border: 'none',
-        background: isActive ? 'var(--accent-weak)' : 'transparent',
-        color: isActive ? 'var(--accent-text)' : 'var(--sidebar-text)',
+        background: isActive ? 'var(--sidebar-active)' : 'transparent',
+        color: isActive ? 'var(--sidebar-active-text)' : 'var(--sidebar-text)',
         fontSize: 13,
         fontWeight: isActive ? 600 : 500,
         cursor: 'pointer',
@@ -183,15 +183,29 @@ function NavButton({ item, isActive, onClick }: { item: NavItem; isActive: boole
         transition: 'background 0.12s, color 0.12s',
         fontFamily: 'inherit',
         marginBottom: 1,
+        position: 'relative',
       }}
       onMouseEnter={(e) => {
-        if (!isActive) (e.currentTarget as HTMLButtonElement).style.background = 'var(--accent-weak)'
+        if (!isActive) (e.currentTarget as HTMLButtonElement).style.background = 'var(--sidebar-hover)'
       }}
       onMouseLeave={(e) => {
         if (!isActive) (e.currentTarget as HTMLButtonElement).style.background = 'transparent'
       }}
     >
-      <span style={{ opacity: isActive ? 1 : 0.7, flexShrink: 0 }}>{item.icon}</span>
+      {/* Barra de acento: el relleno solo no basta para ubicar la sección
+          de un vistazo cuando la lista tiene dieciséis entradas. */}
+      {isActive && (
+        <span aria-hidden="true" style={{
+          position: 'absolute',
+          left: 0,
+          top: 7,
+          bottom: 7,
+          width: 3,
+          borderRadius: '0 3px 3px 0',
+          background: 'var(--sidebar-active-text)',
+        }} />
+      )}
+      <span style={{ opacity: isActive ? 1 : 0.65, flexShrink: 0 }}>{item.icon}</span>
       <span style={{ flex: 1 }}>{item.label}</span>
       {item.badge && (
         <span style={{
@@ -250,6 +264,7 @@ export function Sidebar() {
       <div style={{
         padding: '20px 18px 16px',
         borderBottom: '1px solid var(--sidebar-border)',
+        background: 'var(--sidebar-2)',
       }}>
         {brandLogo ? (
           // Logo con marca propia (típicamente un logotipo horizontal con el nombre):
@@ -260,7 +275,7 @@ export function Sidebar() {
               alt={companyName}
               style={{ maxWidth: '100%', maxHeight: 52, objectFit: 'contain', display: 'block' }}
             />
-            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>{t.tenant_plan}</div>
+            <div style={{ fontSize: 11, color: 'var(--sidebar-faint)', marginTop: 6 }}>{t.tenant_plan}</div>
           </div>
         ) : (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -282,8 +297,8 @@ export function Sidebar() {
               </svg>
             </div>
             <div>
-              <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text)', lineHeight: 1.2 }}>{companyName}</div>
-              <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 1 }}>{t.tenant_plan}</div>
+              <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--sidebar-strong)', lineHeight: 1.2 }}>{companyName}</div>
+              <div style={{ fontSize: 11, color: 'var(--sidebar-faint)', marginTop: 1 }}>{t.tenant_plan}</div>
             </div>
           </div>
         )}
@@ -298,7 +313,7 @@ export function Sidebar() {
               fontWeight: 600,
               letterSpacing: '0.08em',
               textTransform: 'uppercase',
-              color: 'var(--faint)',
+              color: 'var(--sidebar-faint)',
               padding: '0 8px 6px',
             }}>
               {t[group.labelKey]}
@@ -328,6 +343,7 @@ export function Sidebar() {
       <div style={{
         padding: '12px 14px',
         borderTop: '1px solid var(--sidebar-border)',
+        background: 'var(--sidebar-2)',
         display: 'flex',
         alignItems: 'center',
         gap: 10,
@@ -348,10 +364,10 @@ export function Sidebar() {
           MG
         </div>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--sidebar-strong)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             María González
           </div>
-          <div style={{ fontSize: 11, color: 'var(--muted)' }}>{t.role_manager}</div>
+          <div style={{ fontSize: 11, color: 'var(--sidebar-faint)' }}>{t.role_manager}</div>
         </div>
       </div>
     </aside>

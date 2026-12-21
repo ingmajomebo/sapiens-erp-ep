@@ -149,7 +149,7 @@ function ResumenDelDia() {
       {d && d.expensesByCategory.length > 0 && (
         <Card>
           <CardHeader title="Gastos por categoría" />
-          <table style={tableStyle}>
+          <table className="erp-table" style={tableStyle}>
             <thead>
               <tr>
                 <th style={thStyle}>Categoría</th>
@@ -220,7 +220,7 @@ function ValorDelInventario() {
         {isLoading && <div style={vacio}>Calculando…</div>}
         {v && v.lines.length === 0 && <div style={vacio}>No hay existencias para valorizar.</div>}
         {v && v.lines.length > 0 && (
-          <table style={tableStyle}>
+          <table className="erp-table" style={tableStyle}>
             <thead>
               <tr>
                 <th style={thStyle}>Producto</th>
@@ -309,7 +309,7 @@ function Rentabilidad() {
           <div style={vacio}>No hubo ventas en ese rango.</div>
         )}
         {r && r.lines.length > 0 && (
-          <table style={tableStyle}>
+          <table className="erp-table" style={tableStyle}>
             <thead>
               <tr>
                 <th style={thStyle}>Producto</th>
@@ -385,7 +385,7 @@ function BajoMinimo() {
           <div style={vacio}>Todo está por encima del mínimo.</div>
         )}
         {lineas.length > 0 && (
-          <table style={tableStyle}>
+          <table className="erp-table" style={tableStyle}>
             <thead>
               <tr>
                 <th style={thStyle}>Producto</th>

@@ -35,9 +35,22 @@ body {
   --neg-bg: #f9ecec;
   --warn: #9a5b00;     /* ámbar oscurecido para AA */
   --warn-bg: #fcf1de;
-  --sidebar: #f4f3ec;  /* crema de marca, casi neutro */
-  --sidebar-text: #47564f;
-  --sidebar-border: #e7e4d8;
+  /* Sidebar — oscuro en los dos temas, a propósito.
+     Con el crema anterior (#f4f3ec sobre un fondo #f6f8f8) el panel y la
+     página eran casi el mismo tono: el borde desaparecía y el ítem activo
+     no se veía de lejos. Un marco oscuro ancla la aplicación y deja que el
+     contenido se lea como una hoja limpia encima. */
+  --sidebar: #0f1b1f;
+  --sidebar-2: #0b1518;      /* franjas de logo y usuario */
+  --sidebar-text: #91a7ac;
+  --sidebar-strong: #eff5f6; /* nombre de la empresa, ítem activo */
+  --sidebar-faint: #5e7378;  /* encabezados de grupo */
+  --sidebar-border: #1e2e33;
+  --sidebar-hover: rgba(255, 255, 255, 0.055);
+  --sidebar-active: rgba(63, 189, 178, 0.15);
+  --sidebar-active-text: #74dacf;
+  /* Fila de tabla bajo el cursor: un velo de acento, no un gris */
+  --row-hover: color-mix(in srgb, var(--accent) 5%, var(--surface));
   --shadow-sm: 0 1px 1px rgba(23,40,45,.04), 0 1px 2px rgba(23,40,45,.06);
   --shadow: 0 1px 2px rgba(23,40,45,.04), 0 4px 12px rgba(23,40,45,.08);
 }
@@ -64,9 +77,16 @@ body {
   --neg-bg: #331b19;
   --warn: #e3a44a;
   --warn-bg: #33250f;
-  --sidebar: #0a1012;
+  --sidebar: #080f11;
+  --sidebar-2: #060c0e;
   --sidebar-text: #8fa5a8;
-  --sidebar-border: #1c282c;
+  --sidebar-strong: #e7edee;
+  --sidebar-faint: #566a6f;
+  --sidebar-border: #182328;
+  --sidebar-hover: rgba(255, 255, 255, 0.05);
+  --sidebar-active: rgba(63, 189, 178, 0.17);
+  --sidebar-active-text: #5fd0c5;
+  --row-hover: color-mix(in srgb, var(--accent) 9%, var(--surface));
   --shadow-sm: 0 1px 2px rgba(0,0,0,.5);
   --shadow: 0 1px 2px rgba(0,0,0,.5), 0 8px 24px rgba(0,0,0,.45);
 }
@@ -383,4 +403,74 @@ textarea::placeholder { color: var(--faint); }
     transform: none;
   }
   @starting-style { .toast { opacity: 0; transform: none; } }
+}
+
+/* ─── Tabla de datos ──────────────────────────────────────────────────
+   La clase va en el <table>; los estilos de celda siguen viniendo de
+   tableStyle/thStyle/tdStyle en shared/helpers.tsx. Aquí solo vive lo que
+   una hoja de estilos hace y un objeto inline no: :hover, encabezado
+   pegajoso y foco de teclado. */
+.erp-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.erp-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg);
+  /* El borde de una celda sticky se despega al desplazar: va como sombra */
+  box-shadow: inset 0 -1px 0 var(--border);
+  border-bottom: none !important;
+}
+.erp-table tbody tr {
+  transition: background-color 110ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .erp-table tbody tr:hover { background: var(--row-hover); }
+}
+/* Fila que abre un detalle al hacer clic */
+.erp-table tbody tr.is-clickable { cursor: pointer; }
+.erp-table tbody tr.is-selected { background: var(--accent-weak); }
+.erp-table tbody tr:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+/* Cifras de dinero: alineadas a la derecha y con cifras de ancho fijo, para
+   que las unidades queden una debajo de otra y la columna se pueda barrer. */
+.erp-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Encabezado ordenable */
+.erp-th-sort {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  user-select: none;
+  border-radius: 4px;
+}
+.erp-th-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.erp-th-sort .erp-th-arrow {
+  opacity: 0;
+  transition: opacity 120ms ease, transform 120ms ease;
+  font-size: 9px;
+  line-height: 1;
+}
+.erp-th-sort[data-dir="asc"] .erp-th-arrow,
+.erp-th-sort[data-dir="desc"] .erp-th-arrow { opacity: 1; }
+.erp-th-sort[data-dir="desc"] .erp-th-arrow { transform: rotate(180deg); }
+@media (hover: hover) and (pointer: fine) {
+  .erp-th-sort:hover { color: var(--text); }
+  .erp-th-sort:hover .erp-th-arrow { opacity: 0.45; }
+  .erp-th-sort[data-dir="asc"]:hover .erp-th-arrow,
+  .erp-th-sort[data-dir="desc"]:hover .erp-th-arrow { opacity: 1; }
 }

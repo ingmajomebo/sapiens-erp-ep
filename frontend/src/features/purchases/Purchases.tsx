@@ -391,7 +391,7 @@ function PODetailModal({ orderId, onClose, onRefresh }: PODetailModalProps) {
 
           <div style={{ overflowY: 'auto', flex: 1, padding: '16px 22px', display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ ...tableStyle, fontSize: 12.5 }}>
+              <table className="erp-table" style={{ ...tableStyle, fontSize: 12.5 }}>
                 <thead>
                   <tr>
                     <th style={thStyle}>Producto</th>
@@ -718,7 +718,7 @@ function PODetailModal({ orderId, onClose, onRefresh }: PODetailModalProps) {
                 )}
               </div>
               <div style={{ overflowX: 'auto' }}>
-                <table style={{ ...tableStyle, fontSize: 12.5 }}>
+                <table className="erp-table" style={{ ...tableStyle, fontSize: 12.5 }}>
                   <thead>
                     <tr>
                       <th style={thStyle}>Producto</th>
@@ -763,7 +763,7 @@ function PODetailModal({ orderId, onClose, onRefresh }: PODetailModalProps) {
                 Productos solicitados
               </div>
               <div style={{ overflowX: 'auto' }}>
-                <table style={{ ...tableStyle, fontSize: 12.5 }}>
+                <table className="erp-table" style={{ ...tableStyle, fontSize: 12.5 }}>
                   <thead>
                     <tr>
                       <th style={thStyle}>Producto</th>
@@ -854,7 +854,7 @@ function PODetailModal({ orderId, onClose, onRefresh }: PODetailModalProps) {
                   <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 6 }}>
                     Historial de pagos
                   </div>
-                  <table style={{ ...tableStyle, fontSize: 12 }}>
+                  <table className="erp-table" style={{ ...tableStyle, fontSize: 12 }}>
                     <thead>
                       <tr>
                         <th style={thStyle}>Fecha</th>
@@ -1184,7 +1184,7 @@ export function Purchases() {
                   : 'Sin órdenes que coincidan con los filtros.'}
               </div>
             ) : (
-              <table style={tableStyle}>
+              <table className="erp-table" style={tableStyle}>
                 <thead>
                   <tr>
                     <th style={thStyle}>OC Nº</th>
@@ -1269,7 +1269,7 @@ export function Purchases() {
                 {suppliers.length === 0 ? t.no_suppliers : 'Sin proveedores que coincidan con la búsqueda.'}
               </div>
             ) : (
-              <table style={tableStyle}>
+              <table className="erp-table" style={tableStyle}>
                 <thead>
                   <tr>
                     <th style={thStyle}>{t.th_supplier}</th>

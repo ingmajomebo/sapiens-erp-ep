@@ -471,7 +471,7 @@ function HistoryView() {
         ) : sessions.length === 0 ? (
           <div style={{ padding: '32px 18px', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>No hay sesiones registradas.</div>
         ) : (
-          <table style={tableStyle}>
+          <table className="erp-table" style={tableStyle}>
             <thead>
               <tr>
                 <th style={thStyle}>Sesión</th>
@@ -668,7 +668,7 @@ export function CashRegister() {
                 ) : pendingAP.length === 0 ? (
                   <div style={{ padding: '32px 18px', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>No hay cuentas por pagar pendientes.</div>
                 ) : (
-                  <table style={tableStyle}>
+                  <table className="erp-table" style={tableStyle}>
                     <thead>
                       <tr>
                         <th style={thStyle}>Proveedor</th>
@@ -766,7 +766,7 @@ export function CashRegister() {
                   ) : movements.length === 0 ? (
                     <div style={{ padding: '32px 18px', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>Sin movimientos en esta sesión.</div>
                   ) : (
-                    <table style={tableStyle}>
+                    <table className="erp-table" style={tableStyle}>
                       <thead>
                         <tr>
                           <th style={thStyle}>Hora</th>

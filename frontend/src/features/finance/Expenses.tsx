@@ -443,7 +443,7 @@ export function Expenses() {
               </div>
             </div>
           ) : (
-            <table style={tableStyle}>
+            <table className="erp-table" style={tableStyle}>
               <thead>
                 <tr>
                   <th style={thStyle}>Fecha</th>

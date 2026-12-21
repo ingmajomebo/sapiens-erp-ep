@@ -6,8 +6,10 @@ import { translations } from '../../i18n/translations'
 import {
   Card, KpiCard, CardHeader, Tile, StatusChip,
   PrimaryBtn, GhostBtn, FilterSelect, Select,
+  TableToolbar, CountPill, EmptyState,
   tableStyle, thStyle, tdStyle,
 } from '../../shared/helpers'
+import { pageStyle } from '../../shared/kit'
 import { Button } from '../../shared/Button'
 import { productApi, categoryApi, subcategoryApi, productImageSrc } from '../catalog/api/productApi'
 import { inventoryApi } from './api/inventoryApi'
@@ -1268,7 +1270,7 @@ function PendingCostCard() {
           : 'Entraron sin factura. No cuentan en la valoración del inventario hasta que pongas el costo.'}
       </div>
       <div style={{ overflowX: 'auto' }}>
-        <table style={tableStyle}>
+        <table className="erp-table" style={tableStyle}>
           <thead>
             <tr>
               <th style={thStyle}>Producto</th>
@@ -1690,7 +1692,7 @@ export function Inventory() {
   }
 
   return (
-    <div style={{ padding: '24px 26px 40px', display: 'flex', flexDirection: 'column', gap: 20, animation: 'fadeUp 0.25s ease' }}>
+    <div style={pageStyle}>
 
       {/* Expiring products banner */}
       {expiringLots.length > 0 && (
@@ -1699,7 +1701,11 @@ export function Inventory() {
           borderRadius: 12, padding: '14px 18px',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-            <span style={{ fontSize: 16 }}>⚠️</span>
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true" style={{ color: 'var(--neg)', flexShrink: 0 }}>
+              <path d="M8 2.2l6 11H2l6-11z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
+              <path d="M8 6.6v3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
+              <circle cx="8" cy="11.6" r="0.8" fill="currentColor"/>
+            </svg>
             <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--neg)' }}>
               {expiringLots.length} lote{expiringLots.length !== 1 ? 's' : ''} próximo{expiringLots.length !== 1 ? 's' : ''} a caducar (en menos de 3 días)
             </span>
@@ -1726,12 +1732,13 @@ export function Inventory() {
         <KpiCard label="En stock" value={String(totalProducts - lowCount)} sub="en nivel objetivo" />
       </div>
 
-      {/* Table card */}
-      <Card>
-        <CardHeader title={t.nav_inventory} action={
+      {/* Table card — `flex: 1` evita que la tarjeta termine a media
+          pantalla cuando el catálogo cabe en una página. */}
+      <Card style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        <CardHeader title={t.nav_inventory} subtitle="Clic en un producto para ver sus lotes, precios y movimientos" action={
           <div style={{ display: 'flex', gap: 8 }}>
             <GhostBtn onClick={() => setShowImport(true)} style={{ fontSize: 12, padding: '6px 11px' }}>
-              📊 Importar Excel
+              Importar Excel
             </GhostBtn>
             <GhostBtn onClick={() => openDrawer('inventoryEntry')} style={{ fontSize: 12, padding: '6px 11px' }}>
               + {t.btn_new_entry}
@@ -1741,13 +1748,10 @@ export function Inventory() {
         } />
 
         {/* Filters */}
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: 8,
-          padding: '12px 18px', borderBottom: '1px solid var(--border)', flexWrap: 'wrap',
-        }}>
+        <TableToolbar>
           <div style={{
             display: 'flex', alignItems: 'center', gap: 7, flex: 1, minWidth: 200,
-            background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 11px',
+            background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 11px',
           }}>
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="var(--faint)" strokeWidth="1.6">
               <circle cx="6.5" cy="6.5" r="4.5"/><line x1="10" y1="10" x2="14" y2="14"/>
@@ -1792,18 +1796,28 @@ export function Inventory() {
             ]} />
           )}
           <GhostBtn style={{ fontSize: 12, padding: '6px 11px' }}>{t.btn_export}</GhostBtn>
-        </div>
+          <CountPill>{filteredRows.length} de {totalProducts}</CountPill>
+        </TableToolbar>
 
         {/* Table */}
-        <div style={{ overflowX: 'auto' }}>
+        <div style={{ overflowX: 'auto', flex: 1 }}>
           {isLoading ? (
             <div style={{ padding: '40px 18px', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>Cargando inventario…</div>
           ) : filteredRows.length === 0 ? (
-            <div style={{ padding: '40px 18px', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
-              {totalProducts === 0 ? t.no_products : 'Ningún producto coincide con los filtros.'}
-            </div>
+            totalProducts === 0 ? (
+              <EmptyState
+                title={t.no_products}
+                hint="Crea el primer producto, o cárgalos en bloque desde una hoja de Excel."
+                action={<PrimaryBtn onClick={() => openDrawer('product')}>+ {t.btn_new_product}</PrimaryBtn>}
+              />
+            ) : (
+              <EmptyState
+                title="Ningún producto coincide con los filtros"
+                hint="Prueba con otra categoría o unidad, o borra lo que escribiste en el buscador."
+              />
+            )
           ) : (
-            <table style={tableStyle}>
+            <table className="erp-table" style={tableStyle}>
               <thead>
                 <tr>
                   <th style={thStyle}>{t.th_product}</th>
@@ -1820,7 +1834,7 @@ export function Inventory() {
                   const isCollapsed = collapsedCategories.has(group.category)
                   return (
                   <>
-                    <tr key={`hdr-${group.category}`} onClick={() => toggleCategory(group.category)} style={{ cursor: 'pointer' }}>
+                    <tr key={`hdr-${group.category}`} className="is-clickable" onClick={() => toggleCategory(group.category)}>
                       <td colSpan={7} style={catHeaderStyle}>
                         <span style={{
                           display: 'inline-block',
@@ -1839,13 +1853,11 @@ export function Inventory() {
                       return (
                         <tr
                           key={p.id}
-                          style={{ cursor: 'pointer' }}
+                          className="is-clickable"
                           onClick={() => {
                             const fullProduct = allProducts.find((ap) => ap.id === p.id)
                             if (fullProduct) setSelectedProduct({ product: fullProduct, stock: p.currentStock, warehouseStocks: p.warehouseStocks })
                           }}
-                          onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--surface-2)')}
-                          onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                         >
                           <td style={tdStyle}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
@@ -1872,7 +1884,9 @@ export function Inventory() {
                           </td>
                           <td style={tdStyle}>
                             {p.warehouseStocks.length > 0 ? (
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                              // alignItems: un hijo de columna flex se estira por
+                              // defecto y el chip ocupaba toda la columna.
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'flex-start' }}>
                                 {p.warehouseStocks.map(ws => (
                                   <span key={ws.warehouseId} style={{
                                     display: 'inline-flex', alignItems: 'center', gap: 4,
@@ -1880,7 +1894,7 @@ export function Inventory() {
                                     borderRadius: 6, padding: '2px 8px', fontSize: 11.5, fontWeight: 600,
                                     whiteSpace: 'nowrap',
                                   }}>
-                                    📦 {ws.warehouseName}
+                                    {ws.warehouseName}
                                     <span style={{ fontWeight: 400, opacity: 0.75 }}>
                                       · {formatQty(ws.stock, 3, true)} {p.unitOfMeasure}
                                     </span>

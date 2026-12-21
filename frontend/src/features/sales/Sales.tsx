@@ -4,10 +4,12 @@ import { invalidarVentas } from '../../api/invalidarVentas'
 import { useAppStore } from '../../store/useAppStore'
 import { translations } from '../../i18n/translations'
 import {
-  Card, KpiCard, CardHeader, StatusChip,
+  Card, KpiCard, CardHeader, StatusChip, Avatar,
   PrimaryBtn, GhostBtn, FilterSelect, Select, PaginationFooter,
+  TableToolbar, CountPill, EmptyState, SortableTh,
   tableStyle, thStyle, tdStyle,
 } from '../../shared/helpers'
+import { pageStyle, useSort, compareBy } from '../../shared/kit'
 import { toast } from '../../shared/toast'
 import { formatCOP } from '../../shared/currency'
 import { productApi } from '../catalog/api/productApi'
@@ -28,7 +30,40 @@ const STATUS_TO_CHIP: Record<SalesOrderStatus, string> = {
 }
 
 const DELIVERY_LABELS: Record<DeliveryMethod, string> = {
-  PICKUP: '🏪 Recogida en local', DELIVERY: '🛵 Domicilio',
+  PICKUP: 'Recogida en local', DELIVERY: 'Domicilio',
+}
+
+// Iconos de celda. Un emoji cambia de dibujo en cada sistema operativo y
+// arrastra su propio color; estos heredan el del texto y se alinean con los
+// del menú lateral.
+const IconoTienda = () => (
+  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path d="M2 6.5h12v7a1 1 0 01-1 1H3a1 1 0 01-1-1v-7z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
+    <path d="M1.5 6.5l1-4h11l1 4" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
+  </svg>
+)
+const IconoGlobo = () => (
+  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <circle cx="8" cy="8" r="6.3" stroke="currentColor" strokeWidth="1.3"/>
+    <path d="M1.7 8h12.6M8 1.7c1.7 1.8 2.6 3.9 2.6 6.3S9.7 12.5 8 14.3C6.3 12.5 5.4 10.4 5.4 8S6.3 3.5 8 1.7z" stroke="currentColor" strokeWidth="1.3"/>
+  </svg>
+)
+const IconoMoto = () => (
+  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <circle cx="3.3" cy="11.5" r="2.2" stroke="currentColor" strokeWidth="1.3"/>
+    <circle cx="12.7" cy="11.5" r="2.2" stroke="currentColor" strokeWidth="1.3"/>
+    <path d="M5.5 11.5h5M3.3 11.5L6 5.5h2.5M12.7 11.5L10.5 6h-2M9.5 3h2.2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
+  </svg>
+)
+
+/** Icono + texto en una celda, con la separación y el gris del resto. */
+function CeldaIcono({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+      <span style={{ color: 'var(--faint)', display: 'flex' }}>{icon}</span>
+      {children}
+    </span>
+  )
 }
 
 /** Campo numérico del formulario: vacío o ilegible cuenta como cero. */
@@ -39,9 +74,9 @@ const num = (v: string) => {
 
 /** Transiciones del ciclo operativo (espejo del backend). */
 const NEXT_ACTIONS: Partial<Record<SalesOrderStatus, { status: SalesOrderStatus; label: string }>> = {
-  PENDING: { status: 'PREPARING', label: '▶ Preparar' },
-  PREPARING: { status: 'DISPATCHED', label: '📦 Despachar' },
-  DISPATCHED: { status: 'DELIVERED', label: '✓ Entregar' },
+  PENDING: { status: 'PREPARING', label: 'Preparar' },
+  PREPARING: { status: 'DISPATCHED', label: 'Despachar' },
+  DISPATCHED: { status: 'DELIVERED', label: 'Entregar' },
 }
 
 const inputStyle: React.CSSProperties = {
@@ -112,9 +147,9 @@ function OrderDetailModal({ order, onClose }: { order: SalesOrderDto; onClose: (
         }}>
           <div><b>{DELIVERY_LABELS[order.deliveryMethod]}</b></div>
           {order.deliveryMethod === 'DELIVERY' && (
-            <div style={{ color: 'var(--muted)' }}>📍 {order.deliveryAddress ?? 'Sin dirección registrada'}</div>
+            <div style={{ color: 'var(--muted)' }}>{order.deliveryAddress ?? 'Sin dirección registrada'}</div>
           )}
-          {order.notes && <div style={{ color: 'var(--muted)' }}>📝 {order.notes}</div>}
+          {order.notes && <div style={{ color: 'var(--muted)' }}>Nota: {order.notes}</div>}
         </div>
 
         {/* Qué empacar */}
@@ -407,6 +442,19 @@ function NewOrderModal({ onClose }: { onClose: () => void }) {
   )
 }
 
+/** Columnas por las que se puede ordenar la tabla de pedidos. */
+type CampoOrden = 'pedido' | 'cliente' | 'fecha' | 'total' | 'estado'
+
+const valorOrden = (o: SalesOrderDto, campo: CampoOrden): string | number => {
+  switch (campo) {
+    case 'pedido':  return o.orderNumber
+    case 'cliente': return o.customerName
+    case 'fecha':   return o.createdAt
+    case 'total':   return o.total
+    case 'estado':  return ORDER_STATUS_LABELS[o.status]
+  }
+}
+
 // ─── Página de Ventas ─────────────────────────────────────────────────────────
 
 export function Sales() {
@@ -418,6 +466,8 @@ export function Sales() {
   const [orderPage, setOrderPage] = useState(0)
   const [showNewOrder, setShowNewOrder] = useState(false)
   const [detail, setDetail] = useState<SalesOrderDto | null>(null)
+  // El pedido más reciente primero: es el que se está atendiendo.
+  const { sort, onSort } = useSort<CampoOrden>('fecha', 'desc')
 
   const { data: orders = [] } = useQuery({ queryKey: ['sales-orders'], queryFn: () => salesOrderApi.list() })
   const { data: links = [] } = useQuery({ queryKey: ['sales-order-links'], queryFn: salesLinkApi.listAll })
@@ -439,7 +489,9 @@ export function Sales() {
     (!oq || o.orderNumber.toLowerCase().includes(oq)
       || o.customerName.toLowerCase().includes(oq)
       || (o.invoiceNumber ?? '').toLowerCase().includes(oq)))
-  const paged = filtered.slice(orderPage * PAGE_SIZE, (orderPage + 1) * PAGE_SIZE)
+  const ordenados = [...filtered].sort(
+    (a, b) => compareBy(valorOrden(a, sort.field), valorOrden(b, sort.field), sort.dir))
+  const paged = ordenados.slice(orderPage * PAGE_SIZE, (orderPage + 1) * PAGE_SIZE)
   const count = (s: SalesOrderStatus) => orders.filter(o => o.status === s).length
   const revenue = orders.filter(o => ['PREPARING', 'DISPATCHED', 'DELIVERED'].includes(o.status))
     .reduce((acc, o) => acc + o.total, 0)
@@ -449,7 +501,7 @@ export function Sales() {
   }
 
   return (
-    <div style={{ padding: '24px 26px 40px', display: 'flex', flexDirection: 'column', gap: 20, animation: 'fadeUp 0.25s ease' }}>
+    <div style={pageStyle}>
       {showNewOrder && <NewOrderModal onClose={() => setShowNewOrder(false)} />}
       {detail && <OrderDetailModal order={detail} onClose={() => setDetail(null)} />}
 
@@ -492,20 +544,21 @@ export function Sales() {
         </div>
       </Card>
 
-      {/* Pedidos */}
-      <Card>
-        <CardHeader title="Pedidos" action={
+      {/* Pedidos — crece para llenar la ventana: sin `flex: 1` la tarjeta
+          termina a media pantalla cuando hay pocos pedidos. */}
+      <Card style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        <CardHeader title="Pedidos" subtitle="Clic en una fila para ver el detalle y avanzar el estado" action={
           <PrimaryBtn onClick={() => setShowNewOrder(true)}>+ Nuevo pedido</PrimaryBtn>
         } />
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 18px', borderBottom: '1px solid var(--border)', flexWrap: 'wrap' }}>
+        <TableToolbar right={<CountPill>{filtered.length} de {orders.length}</CountPill>}>
           <input
             value={orderSearch}
             onChange={e => { setOrderSearch(e.target.value); setOrderPage(0) }}
             placeholder="Buscar por pedido, cliente o factura…"
             style={{
-              width: 250, padding: '7px 11px', borderRadius: 8, border: '1px solid var(--border)',
-              background: 'var(--surface-2)', color: 'var(--text)', fontSize: 12.5, fontFamily: 'inherit',
+              width: 260, padding: '7px 11px', borderRadius: 8, border: '1px solid var(--border)',
+              background: 'var(--surface)', color: 'var(--text)', fontSize: 12.5, fontFamily: 'inherit',
             }}
           />
           <FilterSelect value={statusFilter} onChange={v => { setStatusFilter(v); setOrderPage(0) }} options={[
@@ -516,60 +569,76 @@ export function Sales() {
             { value: 'DELIVERED', label: 'Entregados' },
             { value: 'CANCELLED', label: 'Cancelados' },
           ]} />
-        </div>
+        </TableToolbar>
 
-        <div style={{ overflowX: 'auto' }}>
-          <table style={tableStyle}>
-            <thead>
-              <tr>
-                <th style={thStyle}>Pedido</th>
-                <th style={thStyle}>Cliente</th>
-                <th style={thStyle}>Canal</th>
-                <th style={thStyle}>Entrega</th>
-                <th style={thStyle}>Fecha</th>
-                <th style={thStyle}>Total</th>
-                <th style={thStyle}>Factura</th>
-                <th style={thStyle}>Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paged.map(o => (
-                <tr key={o.id}
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => setDetail(o)}
-                  onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--surface-2)')}
-                  onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-                >
-                  <td style={tdStyle}><span style={{ fontWeight: 600, color: 'var(--accent-text)', fontSize: 12.5 }}>{o.orderNumber}</span></td>
-                  <td style={{ ...tdStyle, fontWeight: 500, color: 'var(--text)' }}>
-                    {o.customerName}{o.customerAnonymous && <span style={{ color: 'var(--muted)', fontSize: 11 }}> (anónimo)</span>}
-                  </td>
-                  <td style={tdStyle}>{o.channel === 'PUBLIC' ? '🌐 Público' : '🏪 Panel'}</td>
-                  <td style={tdStyle}>{o.deliveryMethod === 'DELIVERY' ? '🛵 Domicilio' : '🏪 Recogida'}</td>
-                  <td style={tdStyle}>{new Date(o.createdAt).toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}</td>
-                  <td style={{ ...tdStyle, fontWeight: 600, color: 'var(--text)' }}>{formatCOP(o.total)}</td>
-                  <td style={tdStyle}>
-                    {o.invoiceNumber
-                      ? <span style={{ fontSize: 12 }}>{o.invoiceNumber}</span>
-                      : <span style={{ color: 'var(--muted)', fontSize: 12 }}>—</span>}
-                  </td>
-                  <td style={tdStyle}><StatusChip status={STATUS_TO_CHIP[o.status]} label={ORDER_STATUS_LABELS[o.status]} /></td>
-                </tr>
-              ))}
-              {filtered.length === 0 && (
-                <tr><td colSpan={8} style={{ ...tdStyle, textAlign: 'center', color: 'var(--muted)', padding: 30 }}>Sin pedidos con estos filtros.</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        <PaginationFooter total={filtered.length} page={orderPage} pageSize={PAGE_SIZE}
-          onPage={setOrderPage} unit="pedidos" />
-
-        <div style={{ padding: '12px 18px' }}>
-          <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>
-            {t.showing} <b style={{ color: 'var(--text-2)' }}>{filtered.length}</b> {t.of} {orders.length} · clic en un pedido para ver el detalle
-          </span>
-        </div>
+        {filtered.length === 0 ? (
+          <EmptyState
+            title={orders.length === 0 ? 'Todavía no hay pedidos' : 'Ningún pedido con estos filtros'}
+            hint={orders.length === 0
+              ? 'Crea el primero con «Nuevo pedido», o comparte el enlace público para que tus clientes pidan solos.'
+              : 'Prueba con otro estado o borra lo que escribiste en el buscador.'}
+            action={orders.length === 0
+              ? <PrimaryBtn onClick={() => setShowNewOrder(true)}>+ Nuevo pedido</PrimaryBtn>
+              : <GhostBtn onClick={() => { setStatusFilter('all'); setOrderSearch(''); setOrderPage(0) }}>Quitar filtros</GhostBtn>}
+          />
+        ) : (
+          <>
+            <div style={{ overflowX: 'auto', flex: 1 }}>
+              <table className="erp-table" style={tableStyle}>
+                <thead>
+                  <tr>
+                    <SortableTh field="pedido"  label="Pedido"  sort={sort} onSort={onSort} />
+                    <SortableTh field="cliente" label="Cliente" sort={sort} onSort={onSort} />
+                    <th style={thStyle}>Canal</th>
+                    <th style={thStyle}>Entrega</th>
+                    <SortableTh field="fecha"   label="Fecha"   sort={sort} onSort={onSort} />
+                    <SortableTh field="total"   label="Total"   sort={sort} onSort={onSort} align="right" />
+                    <th style={thStyle}>Factura</th>
+                    <SortableTh field="estado"  label="Estado"  sort={sort} onSort={onSort} />
+                  </tr>
+                </thead>
+                <tbody>
+                  {paged.map(o => (
+                    <tr key={o.id} className="is-clickable" onClick={() => setDetail(o)}>
+                      <td style={tdStyle}>
+                        <span style={{ fontWeight: 600, color: 'var(--accent-text)', fontSize: 12.5 }}>{o.orderNumber}</span>
+                      </td>
+                      <td style={{ ...tdStyle, fontWeight: 500, color: 'var(--text)' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+                          <Avatar name={o.customerName} size={26} />
+                          <span>
+                            {o.customerName}
+                            {o.customerAnonymous && <span style={{ color: 'var(--muted)', fontSize: 11 }}> (anónimo)</span>}
+                          </span>
+                        </span>
+                      </td>
+                      <td style={tdStyle}>
+                        {o.channel === 'PUBLIC'
+                          ? <CeldaIcono icon={<IconoGlobo />}>Público</CeldaIcono>
+                          : <CeldaIcono icon={<IconoTienda />}>Panel</CeldaIcono>}
+                      </td>
+                      <td style={tdStyle}>
+                        {o.deliveryMethod === 'DELIVERY'
+                          ? <CeldaIcono icon={<IconoMoto />}>Domicilio</CeldaIcono>
+                          : <CeldaIcono icon={<IconoTienda />}>Recogida</CeldaIcono>}
+                      </td>
+                      <td style={tdStyle}>{new Date(o.createdAt).toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}</td>
+                      <td className="num" style={{ ...tdStyle, fontWeight: 600, color: 'var(--text)' }}>{formatCOP(o.total)}</td>
+                      <td style={tdStyle}>
+                        {o.invoiceNumber
+                          ? <span style={{ fontSize: 12 }}>{o.invoiceNumber}</span>
+                          : <span style={{ color: 'var(--muted)', fontSize: 12 }}>—</span>}
+                      </td>
+                      <td style={tdStyle}><StatusChip status={STATUS_TO_CHIP[o.status]} label={ORDER_STATUS_LABELS[o.status]} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <PaginationFooter total={filtered.length} page={orderPage} pageSize={PAGE_SIZE}
+              onPage={setOrderPage} unit="pedidos" />
+          </>
+        )}
       </Card>
     </div>
   )

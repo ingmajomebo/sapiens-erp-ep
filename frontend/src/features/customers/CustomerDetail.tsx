@@ -133,7 +133,7 @@ export function CustomerDetail({ customerId, onBack }: { customerId: string; onB
           Historial de compras ({d.purchases.length})
         </div>
         <div style={{ overflowX: 'auto' }}>
-          <table style={tableStyle}>
+          <table className="erp-table" style={tableStyle}>
             <thead>
               <tr>
                 <th style={thStyle}>Pedido</th>
