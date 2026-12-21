@@ -30,6 +30,30 @@ public final class SalesOrderDtos {
             BigDecimal discountPct
     ) {}
 
+    /**
+     * Línea que llega de una plataforma de domicilios.
+     *
+     * <p>Trae el precio porque lo fija la plataforma, normalmente por encima
+     * del de mostrador para absorber su comisión. Usar el precio de lista haría
+     * que los ingresos del ERP no cuadraran con lo que la plataforma liquida.
+     */
+    public record ChannelLineRequest(
+            @NotNull UUID productId,
+            @NotNull @DecimalMin(value = "0", inclusive = false) BigDecimal quantity,
+            BigDecimal unitPrice
+    ) {}
+
+    /** Pedido que llega de Rappi o DiDi, ya traducido al catálogo del ERP. */
+    public record ChannelCreateRequest(
+            @NotNull SalesChannel channel,
+            String contactName,
+            String contactPhone,
+            String notes,
+            DeliveryMethod deliveryMethod,
+            String deliveryAddress,
+            @NotEmpty List<@Valid ChannelLineRequest> lines
+    ) {}
+
     /** Canal administrativo: cliente existente (customerId) o anónimo (datos de contacto opcionales). */
     public record CreateRequest(
             UUID customerId,

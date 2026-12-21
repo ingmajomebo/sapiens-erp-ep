@@ -4,7 +4,7 @@ import type { Conservation } from '../../catalog/api/productApi'
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
 export type SalesOrderStatus = 'PENDING' | 'PREPARING' | 'DISPATCHED' | 'DELIVERED' | 'CANCELLED'
-export type SalesChannel = 'PUBLIC' | 'ADMIN'
+export type SalesChannel = 'PUBLIC' | 'ADMIN' | 'RAPPI' | 'DIDI'
 export type DeliveryMethod = 'PICKUP' | 'DELIVERY'
 export type SalesInvoiceStatus = 'DRAFT' | 'ISSUED' | 'PARTIALLY_PAID' | 'PAID' | 'CANCELLED'
 export type PaymentForm = 'CASH' | 'CREDIT'

@@ -5,6 +5,7 @@ import com.sapiens.erp.modules.finance.domain.exception.InsufficientCashExceptio
 import com.sapiens.erp.modules.finance.domain.exception.PaymentExceedsBalanceException;
 import com.sapiens.erp.modules.finance.domain.exception.ReceivableHasActivePaymentsException;
 import com.sapiens.erp.modules.inventory.domain.exception.InsufficientStockException;
+import com.sapiens.erp.modules.marketplace.domain.exception.MarketplaceUnreachableException;
 import com.sapiens.erp.modules.storefront.domain.exception.StorefrontAuthException;
 import com.sapiens.erp.modules.storefront.domain.exception.StorefrontOutOfStockException;
 import com.sapiens.erp.modules.inventory.domain.exception.InsufficientStockAtLocationException;
@@ -119,6 +120,20 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(ErrorResponse.of(403, "FORBIDDEN", "You do not have permission for this operation"));
+    }
+
+    /**
+     * 502: el fallo es de la plataforma de domicilios, no nuestro.
+     *
+     * <p>Va antes del manejador genérico para que no salga como «Internal server
+     * error»: quien está en el mostrador tiene que saber que no se descontó nada
+     * y que puede volver a intentarlo.
+     */
+    @ExceptionHandler(MarketplaceUnreachableException.class)
+    public ResponseEntity<ErrorResponse> handleMarketplaceUnreachable(
+            MarketplaceUnreachableException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(ErrorResponse.of(502, "BAD_GATEWAY", ex.getMessage()));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

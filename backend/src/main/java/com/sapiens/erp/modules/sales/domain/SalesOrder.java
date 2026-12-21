@@ -82,6 +82,18 @@ public class SalesOrder extends AuditableEntity {
     @Column(name = "payment_method", length = 30)
     private String paymentMethod;
 
+    /**
+     * Cuándo esta venta descargó inventario. Null mientras no lo haya hecho.
+     *
+     * <p>Hasta ahora solo la factura descargaba stock, así que bastaba con
+     * mirar si había factura. Los pedidos de Rappi y DiDi no se facturan uno a
+     * uno —la plataforma le factura al cliente— pero sí sacan pescado de la
+     * nevera, y sin esta marca un pedido aceptado y luego facturado se
+     * descontaría dos veces.
+     */
+    @Column(name = "stock_discharged_at")
+    private java.time.Instant stockDischargedAt;
+
     @OneToMany(mappedBy = "salesOrder", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SalesOrderLine> lines = new ArrayList<>();
 
@@ -119,6 +131,25 @@ public class SalesOrder extends AuditableEntity {
         }
         this.status = SalesOrderStatus.CANCELLED;
         this.cancelReason = reason;
+    }
+
+    /**
+     * Deja dicho que esta venta ya sacó la mercancía del inventario.
+     *
+     * @return false si ya estaba descargada, para que quien llame no la
+     *         descargue otra vez. Devolver un booleano en vez de lanzar es
+     *         deliberado: facturar un pedido de plataforma ya aceptado es un
+     *         caso normal, no un error.
+     */
+    public boolean markStockDischarged() {
+        if (stockDischargedAt != null) return false;
+        this.stockDischargedAt = java.time.Instant.now();
+        return true;
+    }
+
+    /** Se devolvió la mercancía al inventario: la venta vuelve a poder descargarla. */
+    public void clearStockDischarge() {
+        this.stockDischargedAt = null;
     }
 
     public void addLine(SalesOrderLine line) {

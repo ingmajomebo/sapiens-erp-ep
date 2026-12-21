@@ -62,6 +62,22 @@ public class SalesOrderLine extends AuditableEntity {
         return l;
     }
 
+    /**
+     * Línea a un precio que no es el de lista del catálogo.
+     *
+     * <p>La usa el canal de plataformas: lo que el cliente pagó en Rappi o DiDi
+     * lo fija la plataforma, normalmente por encima del precio de mostrador
+     * para absorber su comisión. Guardar aquí el precio de lista haría que los
+     * ingresos del ERP no cuadraran con lo que la plataforma liquida.
+     */
+    public static SalesOrderLine createAtPrice(Product product, BigDecimal quantity, BigDecimal unitPrice) {
+        SalesOrderLine l = create(product, quantity, BigDecimal.ZERO);
+        l.unitPrice = unitPrice != null && unitPrice.compareTo(BigDecimal.ZERO) >= 0
+                ? unitPrice
+                : l.unitPrice;
+        return l;
+    }
+
     /** Valor de la línea al precio de lista, antes del descuento. */
     public BigDecimal gross() {
         return unitPrice.multiply(quantity);

@@ -90,6 +90,49 @@ public class SalesOrderService {
         return OrderResponse.from(saved);
     }
 
+    /**
+     * Canal de plataforma (Rappi, DiDi): el pedido ya lo pagó el cliente en su
+     * app, así que aquí solo se registra.
+     *
+     * <p>Las líneas entran al precio que mandó la plataforma y no al de lista.
+     * No se valida contra el precio del catálogo a propósito: lo que el cliente
+     * pagó es un hecho, y «corregirlo» dejaría los ingresos del ERP sin cuadrar
+     * con lo que la plataforma liquida a fin de mes.
+     *
+     * <p>Tampoco se descuenta inventario aquí. El pescado sale cuando alguien
+     * acepta el pedido, no cuando entra: un pedido que se va a rechazar por
+     * falta de producto no debe haber movido nada.
+     */
+    @Transactional
+    public OrderResponse createForChannel(ChannelCreateRequest req) {
+        if (!req.channel().isMarketplace()) {
+            throw new IllegalArgumentException(
+                    "createForChannel es solo para plataformas de domicilios, no para " + req.channel());
+        }
+        validateDelivery(req.deliveryMethod(), req.deliveryAddress());
+        Customer customer = customerRepository.save(
+                Customer.anonymous(req.contactName(), null, req.contactPhone()));
+        SalesOrder order = SalesOrder.create(nextOrderNumber(), customer,
+                req.channel(), null, null, req.notes(),
+                req.deliveryMethod(), req.deliveryAddress());
+
+        if (req.lines() == null || req.lines().isEmpty()) {
+            throw new IllegalArgumentException("El pedido debe contener al menos una línea de producto");
+        }
+        for (ChannelLineRequest line : req.lines()) {
+            if (line.quantity() == null || line.quantity().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new IllegalArgumentException("La cantidad de cada línea debe ser mayor a cero");
+            }
+            Product product = productRepository.findByIdAndDeletedAtIsNull(line.productId())
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "El producto no existe en el catálogo: " + line.productId()));
+            order.addLine(SalesOrderLine.createAtPrice(product, line.quantity(), line.unitPrice()));
+        }
+        SalesOrder saved = orderRepository.save(order);
+        recordMilestone(saved, null);
+        return OrderResponse.from(saved);
+    }
+
     @Transactional
     public OrderResponse updateStatus(UUID id, SalesOrderStatus status) {
         if (status == SalesOrderStatus.CANCELLED) {

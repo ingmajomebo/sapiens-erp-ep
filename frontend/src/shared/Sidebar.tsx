@@ -47,6 +47,15 @@ const TagIcon = () => (
   </svg>
 )
 
+const MotoIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+    <circle cx="3.5" cy="11.5" r="2.3" stroke="currentColor" strokeWidth="1.4"/>
+    <circle cx="12.5" cy="11.5" r="2.3" stroke="currentColor" strokeWidth="1.4"/>
+    <path d="M5.8 11.5h4.4L8 6.5H5.5M8 6.5h2.8l1.7 5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
+    <path d="M10.2 4h2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
+  </svg>
+)
+
 const CashIcon = () => (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
     <rect x="1.5" y="4" width="13" height="8.5" rx="1.5" stroke="currentColor" strokeWidth="1.4"/>
@@ -118,6 +127,7 @@ const navGroups: { labelKey: keyof typeof translations.en; items: NavDef[] }[] =
       { key: 'transformations', icon: <BoxIcon /> },
       { key: 'purchases', icon: <ShoppingCartIcon /> },
       { key: 'sales', icon: <TagIcon /> },
+      { key: 'marketplace', icon: <MotoIcon /> },
       { key: 'customers', icon: <UsersIcon /> },
       { key: 'cash', icon: <CashIcon /> },
     ],
@@ -148,6 +158,7 @@ const navLabelKeys: Record<Page, keyof typeof translations.en> = {
   transformations:     'nav_transformations',
   purchases:           'nav_purchases',
   sales:               'nav_sales',
+  marketplace:         'nav_marketplace',
   customers:           'nav_customers',
   cash:                'nav_cash',
   accountsPayable:     'nav_accounts_payable',

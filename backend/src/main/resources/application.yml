@@ -81,3 +81,28 @@ logging:
   level:
     com.sapiens.erp: DEBUG
     org.springframework.security: WARN
+
+# ── Plataformas de domicilios (Rappi, DiDi Food) ─────────────────────────────
+# Apagadas por defecto. Ninguna credencial vive aquí: todas entran por variable
+# de entorno, y una plataforma sin credenciales completas se queda fuera con un
+# aviso en el log en vez de tumbar el arranque.
+marketplace:
+  default-prep-minutes: ${MARKETPLACE_PREP_MINUTES:20}
+  poll-seconds: ${MARKETPLACE_POLL_SECONDS:60}
+  rappi:
+    enabled: ${MARKETPLACE_RAPPI_ENABLED:false}
+    client-id: ${MARKETPLACE_RAPPI_CLIENTID:}
+    client-secret: ${MARKETPLACE_RAPPI_CLIENTSECRET:}
+    base-url: ${MARKETPLACE_RAPPI_BASEURL:https://microservices.dev.rappi.com}
+    auth-url: ${MARKETPLACE_RAPPI_AUTHURL:}
+    store-id: ${MARKETPLACE_RAPPI_STOREID:}
+    timeout-seconds: ${MARKETPLACE_RAPPI_TIMEOUT:30}
+  didi:
+    enabled: ${MARKETPLACE_DIDI_ENABLED:false}
+    app-id: ${MARKETPLACE_DIDI_APPID:}
+    app-secret: ${MARKETPLACE_DIDI_APPSECRET:}
+    base-url: ${MARKETPLACE_DIDI_BASEURL:https://api.didi-food.com}
+    store-id: ${MARKETPLACE_DIDI_STOREID:}
+    # Sin este secreto el webhook queda abierto, así que DiDi no se enciende.
+    webhook-secret: ${MARKETPLACE_DIDI_WEBHOOKSECRET:}
+    timeout-seconds: ${MARKETPLACE_DIDI_TIMEOUT:30}

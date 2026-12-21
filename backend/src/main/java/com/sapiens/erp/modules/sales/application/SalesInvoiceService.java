@@ -436,6 +436,15 @@ public class SalesInvoiceService {
      * lanza InsufficientStockException (→ 422) si no alcanza, revirtiendo la emisión.
      */
     private void decrementStockForSale(SalesInvoice inv) {
+        // Un pedido de Rappi o DiDi ya sacó la mercancía al aceptarlo. Si
+        // además se le hace factura —para el cliente que la pide, o para
+        // liquidarle a la plataforma— no se puede volver a descontar.
+        SalesOrder origen = inv.getSalesOrder();
+        if (origen != null && !origen.markStockDischarged()) {
+            log.info("Factura {}: el pedido {} ya había descargado inventario el {}; no se descuenta otra vez.",
+                    inv.getInvoiceNumber(), origen.getOrderNumber(), origen.getStockDischargedAt());
+            return;
+        }
         String principal = currentPrincipal();
         for (SalesInvoiceLine line : inv.getLines()) {
             if (line.getDeletedAt() != null) continue;
@@ -450,6 +459,17 @@ public class SalesInvoiceService {
 
     /** Reposición de inventario al anular una factura emitida (ajuste positivo con motivo). */
     private void restoreStockForSale(SalesInvoice inv, String reason) {
+        // Si esta factura no fue la que descargó —la descargó antes el pedido
+        // de plataforma al aceptarse— no es suya la mercancía que devolver. La
+        // devuelve quien la sacó, cancelando el pedido en la plataforma.
+        SalesOrder origen = inv.getSalesOrder();
+        if (origen != null && origen.getChannel() != null && origen.getChannel().isMarketplace()) {
+            log.info("Anulación de {}: el inventario lo descargó el pedido {} de {}; "
+                            + "se repone cancelando allí, no aquí.",
+                    inv.getInvoiceNumber(), origen.getOrderNumber(), origen.getChannel());
+            return;
+        }
+        if (origen != null) origen.clearStockDischarge();
         String principal = currentPrincipal();
         for (SalesInvoiceLine line : inv.getLines()) {
             if (line.getDeletedAt() != null) continue;

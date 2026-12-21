@@ -12,6 +12,7 @@ import Reports from './features/reports/Reports'
 import Stocktakes from './features/inventory/Stocktakes'
 import { Purchases } from './features/purchases/Purchases'
 import { Sales } from './features/sales/Sales'
+import { Marketplace } from './features/marketplace/Marketplace'
 import { PublicOrderPage } from './features/sales/PublicOrderPage'
 import { ultimoEnlaceGuardado } from './features/sales/usePaginaInstalable'
 import { Invoicing } from './features/invoicing/Invoicing'
@@ -48,6 +49,7 @@ function PageContent() {
     case 'transformations': return <Transformations />
     case 'purchases':   return <Purchases />
     case 'sales':       return <Sales />
+    case 'marketplace': return <Marketplace />
     case 'customers':   return <Customers />
     case 'cash':                return <CashRegister />
     case 'accountsPayable':     return <AccountsPayablePage />

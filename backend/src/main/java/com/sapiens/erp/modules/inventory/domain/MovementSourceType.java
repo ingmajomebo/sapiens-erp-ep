@@ -22,5 +22,9 @@ public enum MovementSourceType {
     /** Egreso por devolución de mercancía al proveedor. */
     PURCHASE_RETURN,
     /** Ingreso por devolución parcial de un cliente. */
-    CUSTOMER_RETURN
+    CUSTOMER_RETURN,
+    /** Egreso al aceptar un pedido de Rappi o DiDi: el pescado sale a empacarse. */
+    MARKETPLACE_ORDER,
+    /** Reposición cuando la plataforma cancela un pedido ya aceptado. */
+    MARKETPLACE_ORDER_CANCELLATION
 }
