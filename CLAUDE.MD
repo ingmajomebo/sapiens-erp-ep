@@ -25,6 +25,7 @@ ERP de gestión de inventario para una **pescadería**. Digitaliza compras, vent
 | **Procurement** | Proveedores, órdenes de compra | `docs/wiki/modules/procurement/` |
 | **Sales** | Clientes, ventas, POS | `docs/wiki/modules/sales/` |
 | **Finance** | Caja, gastos, facturación | `docs/wiki/modules/finance/` |
+| **Marketplace** | Pedidos de Rappi y DiDi Food | `docs/wiki/modules/marketplace/` |
 | **Reports** | Reportes transversales (solo lectura) | `docs/wiki/modules/reports/` |
 | **Identity** | Usuarios, roles, JWT | `docs/wiki/modules/identity/` |
 

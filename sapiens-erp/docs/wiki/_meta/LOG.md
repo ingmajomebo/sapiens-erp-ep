@@ -6,6 +6,33 @@
 
 ---
 
+## [2026-12-21] feat | Pedidos de Rappi y DiDi entran al ERP
+
+- Módulo **Marketplace** nuevo: [[modules/marketplace/module]]
+- Pantalla «Plataformas»: pedidos, aceptar/rechazar, equivalencias de producto
+- `V61__marketplace_orders.sql` — tablas, índice único `(platform, external_id)`,
+  `sales_orders.stock_discharged_at`
+- `V62__marketplace_permissions.sql` — `MARKETPLACE_VIEW`,
+  `MARKETPLACE_ORDER_RESPOND`, `MARKETPLACE_MAPPING_MANAGE`
+- `SalesChannel` gana `RAPPI` y `DIDI`; `MovementSourceType` gana
+  `MARKETPLACE_ORDER` y `MARKETPLACE_ORDER_CANCELLATION`
+- La factura ya no descuenta dos veces: `stockDischargedAt` marca si el stock
+  ya salió al aceptar el pedido
+- **Pendiente**: contrastar nombres de campo y rutas de las dos APIs contra la
+  documentación de la cuenta de aliado antes de apuntar a producción
+
+### Tres fallos que las pruebas tapaban
+
+- `hasAnyRole(...)` en el controlador: desde la V35 el token lleva códigos de
+  permiso, no roles. `TestSecurity.admin` añade `ROLE_ADMIN` además de los
+  permisos, así que pasaba en pruebas y daba 403 por HTTP
+- DTOs armados en el controlador: `LazyInitializationException` al leer las
+  líneas de la venta. La clase de pruebas es `@Transactional` y lo disimulaba
+- La excepción cruda del cliente HTTP salía como «Internal server error»
+
+Se añadieron pruebas **sin transacción ambiente**, que es el hueco por el que
+se colaron.
+
 ## [2026-08-28] ingest | Facturación electrónica DIAN con proveedor intercambiable
 
 - **[[modules/sales/facturacion-electronica]]**: integración con MATIAS API,

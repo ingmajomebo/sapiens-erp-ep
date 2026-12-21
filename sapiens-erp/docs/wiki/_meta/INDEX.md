@@ -45,6 +45,7 @@
 | **Procurement** | Proveedores, órdenes de compra, recepción | [[modules/procurement/module]] |
 | **Sales** | Clientes, ventas, POS | [[modules/sales/module]] |
 | **Finance** | Caja, gastos, facturación, contabilidad | [[modules/finance/module]] |
+| **Marketplace** | Pedidos que entran por Rappi y DiDi Food | [[modules/marketplace/module]] |
 | **Reports** | Reportes transversales | [[modules/reports/module]] |
 | **Identity** | Usuarios, roles, permisos | [[modules/identity/module]] |
 | **Project** | Épicas, historias, tasks, QA, sprints, prompts (meta-módulo de desarrollo) | [[modules/project/module]] |
