@@ -1,5 +1,6 @@
 package com.sapiens.erp.modules.catalog.api.dto;
 
+import com.sapiens.erp.modules.catalog.domain.Conservation;
 import com.sapiens.erp.modules.catalog.domain.Product;
 import com.sapiens.erp.modules.catalog.domain.ProductStatus;
 import com.sapiens.erp.modules.catalog.domain.ProductType;
@@ -38,6 +39,8 @@ public record ProductResponse(
         boolean transformationInputEnabled,
         /** Puede obtenerse de una transformación (entra al inventario). */
         boolean transformationOutputEnabled,
+        /** Fresco o congelado. Null en lo que no aplica. */
+        Conservation conservation,
         Instant createdAt,
         Instant updatedAt
 ) {
@@ -69,6 +72,7 @@ public record ProductResponse(
                 p.getImageUrl(),
                 p.isTransformationInputEnabled(),
                 p.isTransformationOutputEnabled(),
+                p.getConservation(),
                 p.getCreatedAt(),
                 p.getUpdatedAt()
         );

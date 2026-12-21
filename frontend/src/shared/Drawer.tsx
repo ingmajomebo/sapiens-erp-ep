@@ -7,13 +7,14 @@ import { Button } from './Button'
 import { toast } from './toast'
 import { fechaLocalISO } from './fechas'
 import { formatCOP } from './currency'
-import { productApi, categoryApi, subcategoryApi } from '../features/catalog/api/productApi'
+import { productApi, categoryApi, subcategoryApi, CONSERVATION_LABELS } from '../features/catalog/api/productApi'
 import { supplierApi } from '../features/procurement/api/supplierApi'
 import { purchaseOrderApi } from '../features/procurement/api/purchaseOrderApi'
 import { warehouseApi } from '../features/inventory/api/warehouseApi'
 import { inventoryApi } from '../features/inventory/api/inventoryApi'
 import { Select } from './Select'
 import type { UnitOfMeasure, ProductType, ProductStatus } from './types'
+import type { Conservation } from '../features/catalog/api/productApi'
 
 const XIcon = () => (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -167,6 +168,8 @@ function ProductForm() {
   // Section 4: Transformaciones
   const [transfInput, setTransfInput] = useState(false)
   const [transfOutput, setTransfOutput] = useState(false)
+  // '' es «sin especificar»: un aceite o un extracto no es ni fresco ni congelado.
+  const [conservation, setConservation] = useState<Conservation | ''>('')
 
   // Section 5: Status
   const [status, setStatus] = useState<ProductStatus>('ACTIVE')
@@ -302,6 +305,7 @@ function ProductForm() {
       inventoryTrackingEnabled: inventoryTracking,
       transformationInputEnabled: transfInput,
       transformationOutputEnabled: transfOutput,
+      conservation: conservation || null,
       status,
       imageUrl: imageUrl.trim() || null,
     })
@@ -410,6 +414,18 @@ function ProductForm() {
               <option key={v} value={v}>{l}</option>
             ))}
           </select>
+        </Field>
+
+        <Field label="Conservación" note="Lo ve el cliente en la página de venta. Déjalo sin especificar en lo que no es pescado tal cual.">
+          <Select
+            style={{ width: '100%' }}
+            value={conservation}
+            onChange={(v) => setConservation(v as Conservation | '')}
+            options={[
+              { value: '', label: 'Sin especificar' },
+              ...Object.entries(CONSERVATION_LABELS).map(([v, l]) => ({ value: v, label: l })),
+            ]}
+          />
         </Field>
       </FormSection>
 

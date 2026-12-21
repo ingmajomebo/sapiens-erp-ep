@@ -59,7 +59,7 @@ class PendingLotCostIntegrationTest {
 
         ProductRequest req = new ProductRequest("Berrugate-" + UUID.randomUUID(), catId, null,
                 UnitOfMeasure.KG, BigDecimal.ZERO, null, null, null, ProductType.RAW_MATERIAL,
-                null, new BigDecimal("75000"), true, "main", null, null, null, null, null);
+                null, new BigDecimal("75000"), true, "main", null, null, null, null, null, null);
         MvcResult res = mockMvc.perform(post("/api/v1/products").with(admin)
                         .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(req)))
                 .andExpect(status().isCreated()).andReturn();

@@ -11,7 +11,7 @@ import {
 } from '../../shared/helpers'
 import { pageStyle } from '../../shared/kit'
 import { Button } from '../../shared/Button'
-import { productApi, categoryApi, subcategoryApi, productImageSrc } from '../catalog/api/productApi'
+import { productApi, categoryApi, subcategoryApi, productImageSrc, CONSERVATION_LABELS } from '../catalog/api/productApi'
 import { inventoryApi } from './api/inventoryApi'
 import { warehouseApi } from './api/warehouseApi'
 import { storageLocationApi } from './api/storageLocationApi'
@@ -19,7 +19,7 @@ import { formatCOP, formatQty } from '../../shared/currency'
 import { formatearFecha } from '../../shared/fechas'
 import { toast } from '../../shared/toast'
 import type { StockStatus, ProductType, ProductStatus, UnitOfMeasure } from '../../shared/types'
-import type { ProductDto } from '../catalog/api/productApi'
+import type { ProductDto, Conservation } from '../catalog/api/productApi'
 import type { WarehouseStockDto } from './api/inventoryApi'
 
 const PAGE_SIZE = 12
@@ -593,6 +593,9 @@ function ProductDetailPage({ product, currentStock, stockStatus, warehouseStocks
   const [inventoryTracking, setInventoryTracking] = useState(product.inventoryTrackingEnabled)
   const [transfInput, setTransfInput] = useState(product.transformationInputEnabled)
   const [transfOutput, setTransfOutput] = useState(product.transformationOutputEnabled)
+  // '' es «sin especificar»: lo que no es pescado tal cual —aceites, extractos,
+  // procesados— no es ni fresco ni congelado y sale sin distintivo.
+  const [conservation, setConservation] = useState<Conservation | ''>(product.conservation ?? '')
   const [unitOfMeasure, setUnitOfMeasure] = useState<UnitOfMeasure>(product.unitOfMeasure)
   const [warehouseId, setWarehouseId] = useState(product.warehouseId ?? '')
   const [formError, setFormError] = useState<string | null>(null)
@@ -646,6 +649,12 @@ function ProductDetailPage({ product, currentStock, stockStatus, warehouseStocks
       list.push({ field: 'Se puede transformar', from: product.transformationInputEnabled ? 'Sí' : 'No', to: transfInput ? 'Sí' : 'No' })
     if (transfOutput !== product.transformationOutputEnabled)
       list.push({ field: 'Se obtiene de transformación', from: product.transformationOutputEnabled ? 'Sí' : 'No', to: transfOutput ? 'Sí' : 'No' })
+    if (conservation !== (product.conservation ?? ''))
+      list.push({
+        field: 'Conservación',
+        from: product.conservation ? CONSERVATION_LABELS[product.conservation] : 'Sin especificar',
+        to: conservation ? CONSERVATION_LABELS[conservation] : 'Sin especificar',
+      })
     if (inventoryTracking !== product.inventoryTrackingEnabled)
       list.push({ field: 'Control de inventario', from: product.inventoryTrackingEnabled ? 'Activado' : 'Desactivado', to: inventoryTracking ? 'Activado' : 'Desactivado' })
     if (warehouseId !== (product.warehouseId ?? '')) {
@@ -654,7 +663,7 @@ function ProductDetailPage({ product, currentStock, stockStatus, warehouseStocks
       list.push({ field: 'Almacén', from: fromName, to: toName })
     }
     return list
-  }, [name, description, categoryId, subcategoryId, sku, barcode, productType, status, cost, invalidCost, salePrice, minimumStock, inventoryTracking, transfInput, transfOutput, unitOfMeasure, warehouseId, product, categories, subcategories, warehouseList])
+  }, [name, description, categoryId, subcategoryId, sku, barcode, productType, status, cost, invalidCost, salePrice, minimumStock, inventoryTracking, transfInput, transfOutput, conservation, unitOfMeasure, warehouseId, product, categories, subcategories, warehouseList])
 
   const isDirty = changes.length > 0
 
@@ -739,6 +748,7 @@ function ProductDetailPage({ product, currentStock, stockStatus, warehouseStocks
       inventoryTrackingEnabled: inventoryTracking,
       transformationInputEnabled: transfInput,
       transformationOutputEnabled: transfOutput,
+      conservation: conservation || null,
       status,
       imageUrl: product.imageUrl,
     })
@@ -1033,6 +1043,23 @@ function ProductDetailPage({ product, currentStock, stockStatus, warehouseStocks
                       options={Object.entries(STATUS_LABELS).map(([k, v]) => ({ value: k, label: v }))}
                     />
                   </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  <label style={labelStyle}>Conservación</label>
+                  <Select
+                    style={{ width: '100%' }}
+                    value={conservation}
+                    onChange={(v) => setConservation(v as Conservation | '')}
+                    options={[
+                      { value: '', label: 'Sin especificar', hint: 'No aparece ningún distintivo en la página de venta' },
+                      ...Object.entries(CONSERVATION_LABELS).map(([k, v]) => ({ value: k, label: v })),
+                    ]}
+                  />
+                  <small style={{ color: 'var(--muted)' }}>
+                    El cliente lo ve en la tarjeta del producto y puede filtrar por él.
+                    Déjalo sin especificar en lo que no es pescado tal cual.
+                  </small>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column' }}>

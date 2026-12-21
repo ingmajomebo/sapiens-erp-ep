@@ -157,7 +157,9 @@ public final class SalesOrderDtos {
 
     /** Catálogo que ve el cliente en el enlace público. */
     public record PublicProductResponse(UUID id, String name, String unitOfMeasure,
-                                        BigDecimal salePrice, String imageUrl) {}
+                                        BigDecimal salePrice, String imageUrl,
+                                        /** FRESH o FROZEN; null en lo que no aplica. */
+                                        String conservation) {}
 
     /** {@code storefront} lleva los textos editables de la página pública. */
     public record PublicCatalogResponse(String label, List<PublicProductResponse> products,

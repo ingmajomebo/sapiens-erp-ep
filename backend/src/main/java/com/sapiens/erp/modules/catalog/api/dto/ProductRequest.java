@@ -1,5 +1,6 @@
 package com.sapiens.erp.modules.catalog.api.dto;
 
+import com.sapiens.erp.modules.catalog.domain.Conservation;
 import com.sapiens.erp.modules.catalog.domain.ProductStatus;
 import com.sapiens.erp.modules.catalog.domain.ProductType;
 import com.sapiens.erp.modules.catalog.domain.UnitOfMeasure;
@@ -31,5 +32,7 @@ public record ProductRequest(
         /** Puede consumirse en una transformación (sale del inventario). */
         Boolean transformationInputEnabled,
         /** Puede obtenerse de una transformación (entra al inventario). */
-        Boolean transformationOutputEnabled
+        Boolean transformationOutputEnabled,
+        /** Fresco o congelado. Null en lo que no aplica. */
+        Conservation conservation
 ) {}

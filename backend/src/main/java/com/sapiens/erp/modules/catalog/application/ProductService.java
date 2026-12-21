@@ -135,6 +135,11 @@ public class ProductService {
         if (request.inventoryTrackingEnabled() != null) product.setInventoryTrackingEnabled(request.inventoryTrackingEnabled());
         if (request.transformationInputEnabled() != null) product.setTransformationInputEnabled(request.transformationInputEnabled());
         if (request.transformationOutputEnabled() != null) product.setTransformationOutputEnabled(request.transformationOutputEnabled());
+        // Se asigna siempre, también cuando viene null: es la única forma de
+        // quitarle la etiqueta a un producto que se marcó por error. La ficha
+        // del ERP envía el objeto completo, así que no hay riesgo de borrarla
+        // sin querer en una actualización parcial.
+        product.setConservation(request.conservation());
         if (request.warehouseId() != null) {
             warehouseRepository.findByIdAndDeletedAtIsNull(request.warehouseId()).ifPresent(w -> {
                 product.setWarehouse(w);

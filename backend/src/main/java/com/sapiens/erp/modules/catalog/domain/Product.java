@@ -81,6 +81,14 @@ public class Product extends AuditableEntity {
     @Column(length = 20, nullable = false)
     private ProductStatus status = ProductStatus.ACTIVE;
 
+    /**
+     * Fresco o congelado. Null en lo que no es pescado tal cual —extractos,
+     * aceites, procesados—, que sale sin distintivo en la página de venta.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private Conservation conservation;
+
     @Column(name = "image_url", columnDefinition = "TEXT")
     private String imageUrl;
 

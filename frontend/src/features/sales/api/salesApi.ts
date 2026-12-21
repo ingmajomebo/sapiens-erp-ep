@@ -1,4 +1,5 @@
 import client from '../../../api/client'
+import type { Conservation } from '../../catalog/api/productApi'
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -207,6 +208,8 @@ export interface PublicProductDto {
   unitOfMeasure: string
   salePrice: number
   imageUrl: string | null
+  /** Fresco o congelado. Null en lo que no es pescado tal cual. */
+  conservation: Conservation | null
 }
 
 /** Textos editables de la página pública, indexados por clave. */

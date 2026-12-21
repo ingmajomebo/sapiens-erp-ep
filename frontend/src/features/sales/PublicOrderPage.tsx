@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { publicOrderApi, type PublicProductDto, type SalesOrderDto, type DeliveryMethod } from './api/salesApi'
-import { productImageSrc } from '../catalog/api/productApi'
+import { productImageSrc, CONSERVATION_LABELS, type Conservation } from '../catalog/api/productApi'
 import { formatCOP } from '../../shared/currency'
 import { usePaginaInstalable, recordarPedido, ultimoPedidoGuardado } from './usePaginaInstalable'
 import { SeguimientoPedido } from './SeguimientoPedido'
@@ -106,10 +106,20 @@ function ProductCard({ product, qty, onChange }: {
         {img
           ? <img src={img} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           : <span style={{ color: 'var(--ep-text-soft)' }}><IconoPez size={46} /></span>}
-        <span style={{
-          position: 'absolute', top: 10, left: 10, background: 'var(--ep-pacific-sunset)', color: 'var(--ep-white)',
-          fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', padding: '3px 8px', borderRadius: 4,
-        }}>FRESCO HOY</span>
+        {/* Antes decía «FRESCO HOY» en todas las tarjetas, también en la del
+            congelado y en la del aceite de coco. Ahora lo dice la ficha, y lo
+            que no es pescado tal cual sale sin distintivo. */}
+        {product.conservation && (
+          <span style={{
+            position: 'absolute', top: 10, left: 10,
+            background: product.conservation === 'FRESH'
+              ? 'var(--ep-pacific-sunset)' : 'var(--ep-lake-sea)',
+            color: 'var(--ep-white)',
+            fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', padding: '3px 8px', borderRadius: 4,
+          }}>
+            {CONSERVATION_LABELS[product.conservation].toUpperCase()}
+          </span>
+        )}
       </div>
       <div style={{ padding: '13px 15px 15px' }}>
         <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.25 }}>{product.name}</div>
@@ -158,6 +168,9 @@ export function PublicOrderPage({ token }: { token: string }) {
     () => new URLSearchParams(window.location.search).get('pedido'))
   // El último pedido de este teléfono, para ofrecerle volver a él.
   const [pedidoRecordado] = useState(() => ultimoPedidoGuardado())
+  // Filtro del catálogo. 'TODO' no es un valor de Conservation a propósito:
+  // también deja ver lo que no lleva etiqueta.
+  const [filtro, setFiltro] = useState<Conservation | 'TODO'>('TODO')
   const orderRef = useRef<HTMLDivElement>(null)
   const catalogRef = useRef<HTMLDivElement>(null)
 
@@ -213,6 +226,14 @@ export function PublicOrderPage({ token }: { token: string }) {
     [quantities, catalog])
 
   const total = selected.reduce((acc, s) => acc + s.product.salePrice * s.qty, 0)
+
+  // Qué ve el cliente en la rejilla, según el filtro que haya elegido.
+  const todosLosProductos = catalog?.products ?? []
+  const hayFresco = todosLosProductos.some(p => p.conservation === 'FRESH')
+  const hayCongelado = todosLosProductos.some(p => p.conservation === 'FROZEN')
+  const productosVisibles = filtro === 'TODO'
+    ? todosLosProductos
+    : todosLosProductos.filter(p => p.conservation === filtro)
 
   /**
    * Validación del asistente. El nombre y el teléfono no eran obligatorios
@@ -381,7 +402,7 @@ export function PublicOrderPage({ token }: { token: string }) {
             <em className="lp-serif">{sf('hero_title_2', 'fresco del Pacífico.')}</em>
           </h1>
           <p style={{ fontSize: 16, color: 'var(--ep-on-aqua-muted)', maxWidth: 480, lineHeight: 1.65, margin: '0 0 26px' }}>
-            {sf('hero_subtitle', `${MARCA.descripcion} Pide ahora y te lo preparamos como lo quieras: limpio, en filetes o en postas.`)}
+            {sf('hero_subtitle', `${MARCA.descripcion} Fresco y congelado, y te lo preparamos como lo quieras: limpio, en filetes o en postas.`)}
           </p>
           <button className="lp-cta" style={{ background: 'var(--ep-pacific-sunset)', marginBottom: 8 }}
             onClick={() => catalogRef.current?.scrollIntoView({ behavior: 'smooth' })}>
@@ -403,8 +424,8 @@ export function PublicOrderPage({ token }: { token: string }) {
       {/* Propuesta de valor */}
       <div className="lp-section">
         <div className="lp-props">
-          <Prop icon={<IconoBarco />} title={sf('prop1_title', 'Pesca artesanal del Pacífico')}
-            text={sf('prop1_text', 'Traído por pescadores artesanales del Chocó. Lo que ves es lo que hay hoy.')} />
+          <Prop icon={<IconoBarco />} title={sf('prop1_title', 'Fresco y congelado')}
+            text={sf('prop1_text', 'Pesca artesanal del Chocó. Cada producto dice cómo viene, y puedes ver solo lo uno o lo otro.')} />
           <Prop icon={<IconoCuchillo />} title={sf('prop2_title', 'Preparado a tu gusto')}
             text={sf('prop2_text', 'Dinos en las notas cómo lo quieres: entero, limpio, en filetes o en postas.')} />
           <Prop icon={<IconoMoto />} title={sf('prop3_title', 'Recoges o te lo llevamos')}
@@ -438,15 +459,42 @@ export function PublicOrderPage({ token }: { token: string }) {
         <h2 style={{ fontSize: 27, fontWeight: 700, margin: '8px 0 0', letterSpacing: '-0.01em' }}>
           {sf('catalog_title', 'Elige y dinos cuánto')}
         </h2>
+
+        {/* El filtro solo aparece si hay de los dos tipos: con un catálogo de
+            puro fresco, unos botones que no descartan nada son estorbo. */}
+        {hayFresco && hayCongelado && (
+          <div style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
+            {([
+              ['TODO', sf('filter_all', 'Todo')],
+              ['FRESH', CONSERVATION_LABELS.FRESH],
+              ['FROZEN', CONSERVATION_LABELS.FROZEN],
+            ] as [Conservation | 'TODO', string][]).map(([valor, etiqueta]) => (
+              <button key={valor} type="button" onClick={() => setFiltro(valor)}
+                aria-pressed={filtro === valor}
+                style={{
+                  padding: '8px 16px', borderRadius: 2, cursor: 'pointer', fontFamily: 'inherit',
+                  fontSize: 13, fontWeight: 700,
+                  border: filtro === valor ? '1px solid var(--ep-lake-sea)' : '1px solid var(--ep-hairline)',
+                  background: filtro === valor ? 'var(--ep-tint)' : 'var(--ep-white)',
+                  color: 'var(--ep-deep-aqua)',
+                }}>
+                {etiqueta}
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="lp-grid">
-          {catalog.products.map(p => (
+          {productosVisibles.map(p => (
             <ProductCard key={p.id} product={p} qty={quantities[p.id] ?? 0}
               onChange={next => setQuantities(prev => ({ ...prev, [p.id]: next }))} />
           ))}
         </div>
-        {catalog.products.length === 0 && (
+        {productosVisibles.length === 0 && (
           <div style={{ textAlign: 'center', color: 'var(--ep-text-muted)', padding: 40 }}>
-            {sf('catalog_empty', 'Hoy no hay productos publicados. Vuelve a intentarlo más tarde.')}
+            {catalog.products.length === 0
+              ? sf('catalog_empty', 'Hoy no hay productos publicados. Vuelve a intentarlo más tarde.')
+              : sf('catalog_empty_filter', 'Hoy no tenemos nada de ese tipo. Prueba con «Todo».')}
           </div>
         )}
       </div>

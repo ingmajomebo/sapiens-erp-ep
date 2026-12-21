@@ -49,6 +49,8 @@ export interface ProductDto {
   transformationInputEnabled: boolean
   /** Puede obtenerse de una transformación (entra al inventario). */
   transformationOutputEnabled: boolean
+  /** Fresco o congelado. Null en lo que no es pescado tal cual. */
+  conservation: Conservation | null
   defaultWarehouse: string | null
   warehouseId: string | null
   warehouseName: string | null
@@ -56,6 +58,19 @@ export interface ProductDto {
   imageUrl: string | null
   createdAt: string
   updatedAt: string
+}
+
+/**
+ * Cómo se conserva y se vende el producto. Es un atributo de la ficha, no del
+ * lote: si se vende el mismo pescado fresco y congelado, son dos productos,
+ * porque el cliente los paga a precios distintos.
+ */
+export type Conservation = 'FRESH' | 'FROZEN'
+
+/** Lo que ve el usuario del ERP y el cliente en la página de venta. */
+export const CONSERVATION_LABELS: Record<Conservation, string> = {
+  FRESH: 'Fresco',
+  FROZEN: 'Congelado',
 }
 
 export interface CreateProductDto {
@@ -76,6 +91,7 @@ export interface CreateProductDto {
   inventoryTrackingEnabled?: boolean
   transformationInputEnabled?: boolean
   transformationOutputEnabled?: boolean
+  conservation?: Conservation | null
   status?: ProductStatus
   imageUrl?: string | null
 }
