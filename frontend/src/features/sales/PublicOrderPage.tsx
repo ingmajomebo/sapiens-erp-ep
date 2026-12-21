@@ -5,6 +5,7 @@ import { productImageSrc } from '../catalog/api/productApi'
 import { formatCOP } from '../../shared/currency'
 import { usePaginaInstalable, recordarPedido, ultimoPedidoGuardado } from './usePaginaInstalable'
 import { SeguimientoPedido } from './SeguimientoPedido'
+import { useFuentesDeLaMarca } from './fuentesDeLaMarca'
 import { UNIT_LABELS, MARCA, CSS } from './pedidoKit'
 import {
   IconoPez, IconoBarco, IconoCuchillo, IconoMoto, IconoTienda,
@@ -35,10 +36,10 @@ function AvisoInstalar({ token, sobreCarrito }: { token: string; sobreCarrito: b
     <aside className={`lp-instalar${sobreCarrito ? ' lp-sobre-carrito' : ''}`}
       role="complementary" aria-label="Instalar la página de pedidos">
       <img src="/pedido/icono-192.png" alt="" width={42} height={42}
-        style={{ borderRadius: 9, flexShrink: 0 }} />
+        style={{ borderRadius: 2, flexShrink: 0 }} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>Pide con un solo toque</div>
-        <div style={{ fontSize: 12.5, color: '#BFE0E2', lineHeight: 1.45, marginTop: 2 }}>
+        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--ep-white)' }}>Pide con un solo toque</div>
+        <div style={{ fontSize: 12.5, color: 'var(--ep-on-aqua-muted)', lineHeight: 1.45, marginTop: 2 }}>
           {modo === 'boton' ? (
             'Deja Encanto Pacífico en tu pantalla de inicio.'
           ) : (
@@ -50,7 +51,7 @@ function AvisoInstalar({ token, sobreCarrito }: { token: string; sobreCarrito: b
         </div>
       </div>
       {modo === 'boton' && (
-        <button className="lp-cta" style={{ background: '#FF6B4A', padding: '10px 18px', fontSize: 13, flexShrink: 0 }}
+        <button className="lp-cta" style={{ background: 'var(--ep-pacific-sunset)', padding: '10px 18px', fontSize: 13, flexShrink: 0 }}
           onClick={() => void instalar()}>
           Instalar
         </button>
@@ -58,7 +59,7 @@ function AvisoInstalar({ token, sobreCarrito }: { token: string; sobreCarrito: b
       <button type="button" onClick={descartar} aria-label="Ahora no"
         style={{
           flexShrink: 0, width: 30, height: 30, display: 'grid', placeItems: 'center',
-          border: 0, borderRadius: '50%', background: 'transparent', color: '#7FB3B8', cursor: 'pointer',
+          border: 0, borderRadius: '50%', background: 'transparent', color: 'var(--ep-text-soft)', cursor: 'pointer',
         }}>
         <IconoCerrar />
       </button>
@@ -78,13 +79,13 @@ function Waves({ fill }: { fill: string }) {
 
 function Prop({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
   return (
-    <div style={{ background: '#fff', border: '1px solid #DCE8E9', borderRadius: 14, padding: '20px 20px 18px' }}>
+    <div style={{ background: 'var(--ep-white)', border: '1px solid var(--ep-hairline)', borderRadius: 4, padding: '20px 20px 18px' }}>
       <div style={{
-        width: 42, height: 42, borderRadius: '50%', background: '#E7F3F4', display: 'flex',
-        alignItems: 'center', justifyContent: 'center', marginBottom: 12, color: '#0E7C86',
+        width: 42, height: 42, borderRadius: '50%', background: 'var(--ep-tint)', display: 'flex',
+        alignItems: 'center', justifyContent: 'center', marginBottom: 12, color: 'var(--ep-lake-sea)',
       }}>{icon}</div>
-      <div style={{ fontSize: 14.5, fontWeight: 800, marginBottom: 5 }}>{title}</div>
-      <div style={{ fontSize: 13, color: '#4A6572', lineHeight: 1.55 }}>{text}</div>
+      <div style={{ fontSize: 14.5, fontWeight: 700, marginBottom: 5 }}>{title}</div>
+      <div style={{ fontSize: 13, color: 'var(--ep-text-muted)', lineHeight: 1.55 }}>{text}</div>
     </div>
   )
 }
@@ -99,29 +100,29 @@ function ProductCard({ product, qty, onChange }: {
   return (
     <div className={`lp-card${qty > 0 ? ' lp-in-cart' : ''}`}>
       <div style={{
-        height: 128, background: 'linear-gradient(150deg, #DCEDEE 0%, #BFE0E2 100%)',
+        height: 128, background: 'linear-gradient(150deg, rgba(233,216,165,0.45) 0%, rgba(146,209,187,0.35) 100%)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative',
       }}>
         {img
           ? <img src={img} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          : <span style={{ color: '#7FB3B8' }}><IconoPez size={46} /></span>}
+          : <span style={{ color: 'var(--ep-text-soft)' }}><IconoPez size={46} /></span>}
         <span style={{
-          position: 'absolute', top: 10, left: 10, background: '#FF6B4A', color: '#fff',
-          fontSize: 10, fontWeight: 800, letterSpacing: '0.1em', padding: '3px 8px', borderRadius: 20,
+          position: 'absolute', top: 10, left: 10, background: 'var(--ep-pacific-sunset)', color: 'var(--ep-white)',
+          fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', padding: '3px 8px', borderRadius: 4,
         }}>FRESCO HOY</span>
       </div>
       <div style={{ padding: '13px 15px 15px' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, lineHeight: 1.25 }}>{product.name}</div>
+        <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.25 }}>{product.name}</div>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, margin: '5px 0 13px' }}>
-          <span style={{ fontSize: 17, fontWeight: 800, color: '#0E7C86' }}>{formatCOP(product.salePrice)}</span>
-          <span className="lp-serif" style={{ fontSize: 12.5, color: '#4A6572' }}>el {unit}</span>
+          <span style={{ fontSize: 17, fontWeight: 700, color: 'var(--ep-lake-sea)' }}>{formatCOP(product.salePrice)}</span>
+          <span style={{ fontSize: 12.5, color: 'var(--ep-text-muted)' }}>el {unit}</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button className="lp-step-btn" aria-label={`Quitar ${product.name}`}
             onClick={() => onChange(Math.max(0, qty - 0.5))}>−</button>
           <div style={{
-            flex: 1, textAlign: 'center', fontSize: 14.5, fontWeight: 800,
-            color: qty > 0 ? '#0B2436' : '#7C97A3',
+            flex: 1, textAlign: 'center', fontSize: 14.5, fontWeight: 700,
+            color: qty > 0 ? 'var(--ep-deep-aqua)' : 'var(--ep-text-soft)',
           }}>
             {qty > 0 ? `${qty} ${unit}` : `0 ${unit}`}
           </div>
@@ -159,6 +160,8 @@ export function PublicOrderPage({ token }: { token: string }) {
   const [pedidoRecordado] = useState(() => ultimoPedidoGuardado())
   const orderRef = useRef<HTMLDivElement>(null)
   const catalogRef = useRef<HTMLDivElement>(null)
+
+  useFuentesDeLaMarca()
 
   // El título del documento es el del panel; aquí manda la marca de la tienda.
   // Depende de `rastreando` porque el seguimiento escribe el suyo: al cerrarlo
@@ -281,7 +284,7 @@ export function PublicOrderPage({ token }: { token: string }) {
     return (
       <div className="lp-page" style={{ display: 'grid', placeItems: 'center' }}>
         <style>{CSS}</style>
-        <div style={{ color: '#4A6572', fontSize: 14 }}>Preparando lo de hoy…</div>
+        <div style={{ color: 'var(--ep-text-muted)', fontSize: 14 }}>Preparando lo de hoy…</div>
       </div>
     )
   }
@@ -291,11 +294,11 @@ export function PublicOrderPage({ token }: { token: string }) {
       <div className="lp-page" style={{ display: 'grid', placeItems: 'center', padding: 24 }}>
         <style>{CSS}</style>
         <div style={{ textAlign: 'center', maxWidth: 420 }}>
-          <div style={{ color: '#7FB3B8', display: 'flex', justifyContent: 'center', marginBottom: 14 }}>
+          <div style={{ color: 'var(--ep-text-soft)', display: 'flex', justifyContent: 'center', marginBottom: 14 }}>
             <IconoBarco size={44} />
           </div>
-          <div style={{ fontSize: 19, fontWeight: 800 }}>Este enlace de pedido no es válido o fue desactivado</div>
-          <div style={{ fontSize: 14, color: '#4A6572', marginTop: 10, lineHeight: 1.6 }}>
+          <div style={{ fontSize: 19, fontWeight: 700 }}>Este enlace de pedido no es válido o fue desactivado</div>
+          <div style={{ fontSize: 14, color: 'var(--ep-text-muted)', marginTop: 10, lineHeight: 1.6 }}>
             Pídenos un enlace actualizado y vuelve a intentarlo.
           </div>
         </div>
@@ -309,31 +312,31 @@ export function PublicOrderPage({ token }: { token: string }) {
         <style>{CSS}</style>
         <div className="lp-hero" style={{ paddingBottom: 0 }}>
           <div className="lp-hero-inner" style={{ textAlign: 'center', padding: '30px 0 10px' }}>
-            <div className="lp-eyebrow" style={{ color: '#BFE0E2' }}>{sf('confirm_eyebrow', 'Pedido recibido')}</div>
+            <div className="lp-eyebrow" style={{ color: 'var(--ep-on-aqua-muted)' }}>{sf('confirm_eyebrow', 'Pedido recibido')}</div>
             <h1 style={{ margin: '18px 0 10px' }}>{sf('confirm_title', 'Gracias por tu pedido')}</h1>
-            <div style={{ fontSize: 15.5, color: '#BFE0E2', lineHeight: 1.6 }}>
-              Tu pedido <b style={{ color: '#fff' }}>{confirmed.orderNumber}</b> ya está en la pizarra.<br />
+            <div style={{ fontSize: 15.5, color: 'var(--ep-on-aqua-muted)', lineHeight: 1.6 }}>
+              Tu pedido <b style={{ color: 'var(--ep-white)' }}>{confirmed.orderNumber}</b> ya está en la pizarra.<br />
               {sf('confirm_message', 'Te llamamos para confirmar la entrega.')}
             </div>
           </div>
-          <Waves fill="#F2F7F7" />
+          <Waves fill="var(--ep-cream)" />
         </div>
         <div className="lp-section" style={{ maxWidth: 520, paddingTop: 26, paddingBottom: 60 }}>
-          <div style={{ background: '#fff', border: '1px solid #DCE8E9', borderRadius: 16, padding: '20px 24px' }}>
-            <div className="lp-eyebrow" style={{ color: '#0E7C86', marginBottom: 12 }}>Resumen</div>
+          <div style={{ background: 'var(--ep-white)', border: '1px solid var(--ep-hairline)', borderRadius: 4, padding: '20px 24px' }}>
+            <div className="lp-eyebrow" style={{ color: 'var(--ep-lake-sea)', marginBottom: 12 }}>Resumen</div>
             {confirmed.lines.map(l => (
               <div key={l.productId} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, padding: '6px 0' }}>
-                <span>{l.productName} <span className="lp-serif" style={{ color: '#4A6572' }}>× {l.quantity}</span></span>
+                <span>{l.productName} <span style={{ color: 'var(--ep-text-muted)' }}>× {l.quantity}</span></span>
                 <span style={{ fontWeight: 700 }}>{formatCOP(l.lineTotal)}</span>
               </div>
             ))}
             <div style={{
-              display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 800,
-              borderTop: '2px solid #0B2436', marginTop: 10, paddingTop: 12,
+              display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 700,
+              borderTop: '2px solid var(--ep-deep-aqua)', marginTop: 10, paddingTop: 12,
             }}>
-              <span>{sf('order_total_label', 'Total estimado')}</span><span style={{ color: '#0E7C86' }}>{formatCOP(confirmed.total)}</span>
+              <span>{sf('order_total_label', 'Total estimado')}</span><span style={{ color: 'var(--ep-lake-sea)' }}>{formatCOP(confirmed.total)}</span>
             </div>
-            <div className="lp-serif" style={{ fontSize: 12.5, color: '#4A6572', marginTop: 10 }}>
+            <div style={{ fontSize: 12.5, color: 'var(--ep-text-muted)', marginTop: 10 }}>
               {sf('confirm_note', 'El valor final se ajusta al peso exacto al momento de empacar.')}
             </div>
           </div>
@@ -366,9 +369,9 @@ export function PublicOrderPage({ token }: { token: string }) {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
               <IconoPez size={22} />
-              <span style={{ fontWeight: 800, fontSize: 15, letterSpacing: '0.12em' }}>{sf('brand_name', MARCA.nombre)}</span>
+              <span style={{ fontWeight: 700, fontSize: 15, letterSpacing: '0.12em' }}>{sf('brand_name', MARCA.nombre)}</span>
             </div>
-            <span className="lp-eyebrow" style={{ color: '#BFE0E2' }}>
+            <span className="lp-eyebrow" style={{ color: 'var(--ep-on-aqua-muted)' }}>
               {catalog.label ?? 'Pedidos en línea'}
             </span>
           </div>
@@ -377,15 +380,15 @@ export function PublicOrderPage({ token }: { token: string }) {
             {sf('hero_title_1', `${MARCA.lema},`)}<br />
             <em className="lp-serif">{sf('hero_title_2', 'fresco del Pacífico.')}</em>
           </h1>
-          <p style={{ fontSize: 16, color: '#BFE0E2', maxWidth: 480, lineHeight: 1.65, margin: '0 0 26px' }}>
+          <p style={{ fontSize: 16, color: 'var(--ep-on-aqua-muted)', maxWidth: 480, lineHeight: 1.65, margin: '0 0 26px' }}>
             {sf('hero_subtitle', `${MARCA.descripcion} Pide ahora y te lo preparamos como lo quieras: limpio, en filetes o en postas.`)}
           </p>
-          <button className="lp-cta" style={{ background: '#FF6B4A', marginBottom: 8 }}
+          <button className="lp-cta" style={{ background: 'var(--ep-pacific-sunset)', marginBottom: 8 }}
             onClick={() => catalogRef.current?.scrollIntoView({ behavior: 'smooth' })}>
             {sf('hero_cta', 'Ver lo de hoy ↓')}
           </button>
         </div>
-        <Waves fill="#F2F7F7" />
+        <Waves fill="var(--ep-cream)" />
       </header>
 
       {/* Cinta con los precios de hoy */}
@@ -417,22 +420,22 @@ export function PublicOrderPage({ token }: { token: string }) {
           <button type="button" onClick={() => abrirSeguimiento(pedidoRecordado.trackingToken)}
             style={{
               width: '100%', display: 'flex', alignItems: 'center', gap: 11,
-              background: '#E7F3F4', border: '1.5px solid #BFE0E2', borderRadius: 12,
+              background: 'var(--ep-tint)', border: '1.5px solid var(--ep-on-aqua-muted)', borderRadius: 4,
               padding: '13px 16px', cursor: 'pointer', fontFamily: 'inherit',
-              fontSize: 13.5, color: '#0B2436', textAlign: 'left',
+              fontSize: 13.5, color: 'var(--ep-deep-aqua)', textAlign: 'left',
             }}>
-            <span style={{ color: '#0E7C86', display: 'flex' }}><IconoBarco size={18} /></span>
+            <span style={{ color: 'var(--ep-lake-sea)', display: 'flex' }}><IconoBarco size={18} /></span>
             <span style={{ flex: 1 }}>
               Tu pedido <b>{pedidoRecordado.numero}</b> sigue en curso
             </span>
-            <span style={{ color: '#0E7C86', fontWeight: 800 }}>Ver estado →</span>
+            <span style={{ color: 'var(--ep-lake-sea)', fontWeight: 700 }}>Ver estado →</span>
           </button>
         </div>
       )}
 
       <div className="lp-section" ref={catalogRef} style={{ paddingTop: 6 }}>
-        <div className="lp-eyebrow" style={{ color: '#FF6B4A' }}>{sf('catalog_eyebrow', 'Lo de hoy')}</div>
-        <h2 style={{ fontSize: 27, fontWeight: 800, margin: '8px 0 0', letterSpacing: '-0.01em' }}>
+        <div className="lp-eyebrow" style={{ color: 'var(--ep-pacific-sunset)' }}>{sf('catalog_eyebrow', 'Lo de hoy')}</div>
+        <h2 style={{ fontSize: 27, fontWeight: 700, margin: '8px 0 0', letterSpacing: '-0.01em' }}>
           {sf('catalog_title', 'Elige y dinos cuánto')}
         </h2>
         <div className="lp-grid">
@@ -442,7 +445,7 @@ export function PublicOrderPage({ token }: { token: string }) {
           ))}
         </div>
         {catalog.products.length === 0 && (
-          <div style={{ textAlign: 'center', color: '#4A6572', padding: 40 }}>
+          <div style={{ textAlign: 'center', color: 'var(--ep-text-muted)', padding: 40 }}>
             {sf('catalog_empty', 'Hoy no hay productos publicados. Vuelve a intentarlo más tarde.')}
           </div>
         )}
@@ -455,8 +458,8 @@ export function PublicOrderPage({ token }: { token: string }) {
         cosa y no deja pasar sin lo imprescindible de ese paso.
       */}
       <div className="lp-section" ref={orderRef} style={{ maxWidth: 620, padding: '44px 24px 30px' }}>
-        <div className="lp-eyebrow" style={{ color: '#FF6B4A' }}>{sf('order_eyebrow', 'Tu pedido')}</div>
-        <h2 style={{ fontSize: 27, fontWeight: 800, margin: '8px 0 16px', letterSpacing: '-0.01em' }}>
+        <div className="lp-eyebrow" style={{ color: 'var(--ep-pacific-sunset)' }}>{sf('order_eyebrow', 'Tu pedido')}</div>
+        <h2 style={{ fontSize: 27, fontWeight: 700, margin: '8px 0 16px', letterSpacing: '-0.01em' }}>
           {[
             sf('paso1_title', 'Revisa lo que llevas'),
             sf('paso2_title', '¿Cómo lo recibes?'),
@@ -488,30 +491,30 @@ export function PublicOrderPage({ token }: { token: string }) {
           })}
         </ol>
 
-        <div style={{ background: '#fff', border: '1px solid #DCE8E9', borderRadius: 16, padding: '20px 24px' }}>
+        <div style={{ background: 'var(--ep-white)', border: '1px solid var(--ep-hairline)', borderRadius: 4, padding: '20px 24px' }}>
 
           {/* ── Paso 1 · lo que lleva ─────────────────────────────────────── */}
           {paso === 1 && (
             selected.length === 0 ? (
-              <div style={{ fontSize: 14, color: '#4A6572', padding: '6px 0' }}>
+              <div style={{ fontSize: 14, color: 'var(--ep-text-muted)', padding: '6px 0' }}>
                 {sf('order_empty', 'Aún no has elegido nada — añade productos con los botones + de arriba.')}
               </div>
             ) : (
               <>
                 {selected.map(({ product, qty }) => (
                   <div key={product.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 14, padding: '6px 0' }}>
-                    <span>{product.name} <span className="lp-serif" style={{ color: '#4A6572' }}>× {qty} {UNIT_LABELS[product.unitOfMeasure] ?? ''}</span></span>
+                    <span>{product.name} <span style={{ color: 'var(--ep-text-muted)' }}>× {qty} {UNIT_LABELS[product.unitOfMeasure] ?? ''}</span></span>
                     <span style={{ fontWeight: 700 }}>{formatCOP(product.salePrice * qty)}</span>
                   </div>
                 ))}
                 <div style={{
-                  display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 800,
-                  borderTop: '2px solid #0B2436', marginTop: 10, paddingTop: 12,
+                  display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 700,
+                  borderTop: '2px solid var(--ep-deep-aqua)', marginTop: 10, paddingTop: 12,
                 }}>
                   <span>{sf('order_total_label', 'Total estimado')}</span>
-                  <span style={{ color: '#0E7C86' }}>{formatCOP(total)}</span>
+                  <span style={{ color: 'var(--ep-lake-sea)' }}>{formatCOP(total)}</span>
                 </div>
-                <div style={{ fontSize: 12.5, color: '#4A6572', marginTop: 8, lineHeight: 1.6 }}>
+                <div style={{ fontSize: 12.5, color: 'var(--ep-text-muted)', marginTop: 8, lineHeight: 1.6 }}>
                   {sf('order_weight_note', 'El valor final se ajusta al peso exacto al momento de empacar.')}
                 </div>
               </>
@@ -529,13 +532,13 @@ export function PublicOrderPage({ token }: { token: string }) {
                   <button key={m} type="button" onClick={() => setDeliveryMethod(m)}
                     aria-pressed={deliveryMethod === m}
                     style={{
-                      flex: 1, padding: '14px 10px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit',
+                      flex: 1, padding: '14px 10px', borderRadius: 2, cursor: 'pointer', fontFamily: 'inherit',
                       fontSize: 13.5, fontWeight: deliveryMethod === m ? 800 : 600,
-                      border: deliveryMethod === m ? '2px solid #0E7C86' : '1.5px solid #DCE8E9',
-                      background: deliveryMethod === m ? '#E7F3F4' : '#fff', color: '#0B2436',
+                      border: deliveryMethod === m ? '2px solid var(--ep-lake-sea)' : '1.5px solid var(--ep-hairline)',
+                      background: deliveryMethod === m ? 'var(--ep-tint)' : 'var(--ep-white)', color: 'var(--ep-deep-aqua)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
                     }}>
-                    <span style={{ color: '#0E7C86', display: 'flex' }}>{icono}</span>{label}
+                    <span style={{ color: 'var(--ep-lake-sea)', display: 'flex' }}>{icono}</span>{label}
                   </button>
                 ))}
               </div>
@@ -553,7 +556,7 @@ export function PublicOrderPage({ token }: { token: string }) {
                   {malo('direccion') && <div className="lp-error">{errores.direccion}</div>}
                 </div>
               ) : (
-                <div style={{ fontSize: 13.5, color: '#4A6572', marginTop: 14, lineHeight: 1.6 }}>
+                <div style={{ fontSize: 13.5, color: 'var(--ep-text-muted)', marginTop: 14, lineHeight: 1.6 }}>
                   {sf('pickup_note', 'Te avisamos cuando esté empacado y listo para recoger.')}
                 </div>
               )}
@@ -565,12 +568,12 @@ export function PublicOrderPage({ token }: { token: string }) {
             <>
               {/* Recuento corto antes de enviar: qué lleva, cuánto y cómo lo recibe. */}
               <div style={{
-                background: '#F2F8F8', border: '1px solid #DCE8E9', borderRadius: 11,
-                padding: '11px 14px', fontSize: 13, color: '#4A6572', lineHeight: 1.7, marginBottom: 16,
+                background: 'var(--ep-tint)', border: '1px solid var(--ep-hairline)', borderRadius: 4,
+                padding: '11px 14px', fontSize: 13, color: 'var(--ep-text-muted)', lineHeight: 1.7, marginBottom: 16,
               }}>
-                <b style={{ color: '#0B2436' }}>{selected.length}</b>
+                <b style={{ color: 'var(--ep-deep-aqua)' }}>{selected.length}</b>
                 {selected.length === 1 ? ' producto · ' : ' productos · '}
-                <b style={{ color: '#0E7C86' }}>{formatCOP(total)}</b><br />
+                <b style={{ color: 'var(--ep-lake-sea)' }}>{formatCOP(total)}</b><br />
                 {deliveryMethod === 'DELIVERY'
                   ? `${sf('delivery_label', 'Envío a domicilio')} · ${deliveryAddress.trim()}`
                   : sf('pickup_label', 'Recojo en el local')}
@@ -579,7 +582,7 @@ export function PublicOrderPage({ token }: { token: string }) {
                   style={{
                     background: 'none', border: 'none', padding: 0, cursor: 'pointer',
                     fontFamily: 'inherit', fontSize: 13, fontWeight: 700,
-                    color: '#0E7C86', textDecoration: 'underline',
+                    color: 'var(--ep-lake-sea)', textDecoration: 'underline',
                   }}>
                   {sf('review_edit', 'cambiar')}
                 </button>
@@ -663,12 +666,12 @@ export function PublicOrderPage({ token }: { token: string }) {
         marca, así que no llevan respaldo: aparecen solo cuando el negocio los
         escribe en Ajustes. Mejor un pie corto que una dirección inventada.
       */}
-      <footer style={{ background: '#0B2436', color: '#BFE0E2', marginTop: 30 }}>
+      <footer style={{ background: 'var(--ep-deep-aqua)', color: 'var(--ep-on-aqua-muted)', marginTop: 30 }}>
         <div className="lp-section" style={{ padding: '30px 24px 34px', display: 'flex', flexWrap: 'wrap', gap: 26, justifyContent: 'space-between' }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9, color: '#fff', marginBottom: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9, color: 'var(--ep-white)', marginBottom: 8 }}>
               <IconoPez size={19} />
-              <span style={{ fontWeight: 800, letterSpacing: '0.12em' }}>{sf('brand_name', MARCA.nombre)}</span>
+              <span style={{ fontWeight: 700, letterSpacing: '0.12em' }}>{sf('brand_name', MARCA.nombre)}</span>
             </div>
             <div className="lp-serif" style={{ fontSize: 13.5 }}>{sf('footer_tagline', MARCA.lema)}</div>
           </div>
@@ -690,9 +693,9 @@ export function PublicOrderPage({ token }: { token: string }) {
       {selected.length > 0 && (
         <div className="lp-cartbar">
           <span style={{ fontSize: 14 }}>
-            <b>{selected.length}</b> producto{selected.length !== 1 ? 's' : ''} · <b style={{ color: '#BFE0E2' }}>{formatCOP(total)}</b>
+            <b>{selected.length}</b> producto{selected.length !== 1 ? 's' : ''} · <b style={{ color: 'var(--ep-on-aqua-muted)' }}>{formatCOP(total)}</b>
           </span>
-          <button className="lp-cta" style={{ background: '#FF6B4A', padding: '10px 20px', fontSize: 14 }}
+          <button className="lp-cta" style={{ background: 'var(--ep-pacific-sunset)', padding: '10px 20px', fontSize: 14 }}
             onClick={() => orderRef.current?.scrollIntoView({ behavior: 'smooth' })}>
             {sf('cart_button', 'Revisar pedido →')}
           </button>

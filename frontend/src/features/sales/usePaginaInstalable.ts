@@ -132,7 +132,7 @@ export function usePaginaInstalable(token: string) {
 
     const tema = document.createElement('meta')
     tema.name = 'theme-color'
-    tema.content = '#0B2436'
+    tema.content = '#001d28'   // deep aqua del brand book
     document.head.appendChild(tema)
 
     return () => {

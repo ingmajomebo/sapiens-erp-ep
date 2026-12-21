@@ -27,22 +27,72 @@ export const MARCA = {
 } as const
 
 export const CSS = `
-  .lp-page { min-height: 100vh; background: #F2F7F7; color: #0B2436;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    -webkit-font-smoothing: antialiased; }
-  .lp-serif { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 400; }
-  .lp-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase; }
+  /*
+   * Paleta y tipografía oficiales de Encanto Pacífico. Los valores son los
+   * mismos de storefront/src/styles/tokens.css, que los tomó del Brand
+   * Guideline (Sapiens Studio). No inventar colores aquí: si hace falta uno
+   * nuevo, sale del brand book o no sale.
+   *
+   * Van sobre .lp-page y no sobre :root para no pisar los tokens del panel
+   * del ERP, que comparte documento con esta página.
+   */
+  .lp-page {
+    --ep-deep-aqua:      #001d28;
+    --ep-sunlight-charm: #e9d8a5;
+    --ep-cream:          #faf8f4;
+    --ep-white:          #ffffff;
+    --ep-pacific-sunset: #c15402;   /* SOLO acción — nunca fondo de sección */
+    --ep-sunset-hover:   #a44502;
+    --ep-scarlet-red:    #9a2327;
+    --ep-lake-sea:       #099fa1;
+    --ep-dreamy-green:   #92d1bb;
 
-  .lp-hero { background: linear-gradient(168deg, #0B2436 0%, #0E3A4E 62%, #0E7C86 130%);
-    color: #F2F7F7; padding: 26px 24px 0; position: relative; overflow: hidden; }
+    /* Derivados, con los mismos alfas que la tienda. */
+    --ep-text-muted:     rgba(0, 29, 40, 0.72);
+    --ep-text-soft:      rgba(0, 29, 40, 0.5);
+    --ep-on-aqua-muted:  rgba(233, 216, 165, 0.75);
+    --ep-hairline:       rgba(0, 29, 40, 0.12);
+    --ep-hairline-aqua:  rgba(233, 216, 165, 0.18);
+    /* Fondo suave de lo seleccionado. */
+    --ep-tint:           rgba(9, 159, 161, 0.10);
+
+    /* La marca es editorial y angulosa: 4 px, no esquinas de app. */
+    --ep-radius:    4px;
+    --ep-radius-sm: 2px;
+
+    /* Alte Haas Grotesk es la institucional; mientras no esté en el repo
+       manda Inter, igual que en la tienda. */
+    --ep-font-sans: 'Alte Haas Grotesk', 'Inter', -apple-system, BlinkMacSystemFont,
+                    'Segoe UI', Roboto, sans-serif;
+    --ep-font-display: 'Cormorant Garamond', Georgia, serif;
+
+    min-height: 100vh; background: var(--ep-cream); color: var(--ep-deep-aqua);
+    font-family: var(--ep-font-sans); -webkit-font-smoothing: antialiased;
+  }
+
+  /*
+   * Serif editorial. El brand book restringe su uso a piezas de marca —el
+   * manifiesto y el nombre del producto—; en interfaz (botones, precios,
+   * formularios, pasos del pedido) nunca.
+   */
+  .lp-serif { font-family: var(--ep-font-display); font-weight: 400; }
+
+  .lp-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; }
+
+  .lp-hero { background: var(--ep-deep-aqua); color: var(--ep-sunlight-charm);
+    padding: 26px 24px 0; position: relative; overflow: hidden; }
   .lp-hero-inner { max-width: 980px; margin: 0 auto; }
-  .lp-hero h1 { font-size: clamp(34px, 6vw, 58px); line-height: 1.04; letter-spacing: -0.02em;
-    font-weight: 800; margin: 22px 0 14px; }
-  .lp-hero h1 em { color: #BFE0E2; }
+  .lp-hero h1 { font-size: clamp(34px, 6vw, 58px); line-height: 1.02; letter-spacing: -0.02em;
+    font-weight: 700; margin: 22px 0 14px; }
+  .lp-hero h1 em { font-family: var(--ep-font-display); font-style: italic;
+    font-weight: 400; color: var(--ep-sunlight-charm); }
   .lp-waves { display: block; width: 100%; margin-top: 40px; }
 
-  .lp-ticker { background: #FF6B4A; color: #FFF6F0; overflow: hidden; white-space: nowrap;
-    padding: 9px 0; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; }
+  /* Banda de novedades. Sunlight charm de fondo: pacific sunset es color de
+     acción y el brand book no lo admite como fondo de sección. */
+  .lp-ticker { background: var(--ep-sunlight-charm); color: var(--ep-deep-aqua);
+    overflow: hidden; white-space: nowrap; padding: 9px 0;
+    font-size: 13px; font-weight: 700; letter-spacing: 0.04em; }
   .lp-ticker-track { display: inline-block; animation: lp-marquee 36s linear infinite; }
   @keyframes lp-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
   @media (prefers-reduced-motion: reduce) {
@@ -56,32 +106,38 @@ export const CSS = `
 
   .lp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
     gap: 16px; margin-top: 20px; }
-  .lp-card { background: #fff; border: 1px solid #DCE8E9; border-radius: 14px; overflow: hidden;
+  .lp-card { background: var(--ep-white); border: 1px solid var(--ep-hairline);
+    border-radius: var(--ep-radius); overflow: hidden;
     transition: transform 0.15s ease, box-shadow 0.15s ease; }
-  .lp-card:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(11,36,54,0.10); }
-  .lp-card.lp-in-cart { border-color: #0E7C86; box-shadow: 0 0 0 2px rgba(14,124,134,0.18); }
+  .lp-card:hover { transform: translateY(-2px); box-shadow: 0 2px 6px rgba(0,29,40,0.10); }
+  .lp-card.lp-in-cart { border-color: var(--ep-lake-sea);
+    box-shadow: 0 0 0 2px rgba(9,159,161,0.18); }
 
-  .lp-step-btn { width: 34px; height: 34px; border-radius: 9px; border: 1.5px solid #0E7C86;
-    background: #fff; color: #0E7C86; font-size: 17px; font-weight: 800; cursor: pointer;
-    font-family: inherit; line-height: 1; }
-  .lp-step-btn:hover { background: #0E7C86; color: #fff; }
-  .lp-step-btn:focus-visible, .lp-cta:focus-visible, .lp-input:focus-visible { outline: 2px solid #FF6B4A; outline-offset: 2px; }
+  .lp-step-btn { width: 34px; height: 34px; border-radius: var(--ep-radius-sm);
+    border: 1px solid var(--ep-lake-sea); background: var(--ep-white); color: var(--ep-lake-sea);
+    font-size: 17px; font-weight: 700; cursor: pointer; font-family: inherit; line-height: 1; }
+  .lp-step-btn:hover { background: var(--ep-lake-sea); color: var(--ep-white); }
+  .lp-step-btn:focus-visible, .lp-cta:focus-visible, .lp-input:focus-visible {
+    outline: 2px solid var(--ep-pacific-sunset); outline-offset: 2px; }
 
-  .lp-input { width: 100%; padding: 11px 13px; border-radius: 10px; border: 1.5px solid #DCE8E9;
-    background: #fff; color: #0B2436; font-size: 14px; font-family: inherit; box-sizing: border-box; }
-  .lp-input::placeholder { color: #7C97A3; }
+  .lp-input { width: 100%; padding: 11px 13px; border-radius: var(--ep-radius-sm);
+    border: 1px solid var(--ep-hairline); background: var(--ep-white); color: var(--ep-deep-aqua);
+    font-size: 14px; font-family: inherit; box-sizing: border-box; }
+  .lp-input::placeholder { color: var(--ep-text-soft); }
 
-  .lp-cta { background: #0E7C86; color: #fff; border: none; border-radius: 12px;
-    padding: 14px 28px; font-size: 15px; font-weight: 800; cursor: pointer; font-family: inherit;
-    letter-spacing: 0.01em; }
-  .lp-cta:hover { background: #0A6570; }
+  /* Pacific sunset es EL color de acción de la marca. */
+  .lp-cta { background: var(--ep-pacific-sunset); color: var(--ep-cream); border: none;
+    border-radius: var(--ep-radius-sm); padding: 14px 28px; font-size: 15px; font-weight: 700;
+    cursor: pointer; font-family: inherit; letter-spacing: 0.01em; }
+  .lp-cta:hover { background: var(--ep-sunset-hover); }
   .lp-cta:disabled { opacity: 0.45; cursor: default; }
 
   .lp-instalar { position: fixed; z-index: 60; left: 16px; right: 16px;
     bottom: calc(16px + env(safe-area-inset-bottom));
     display: flex; align-items: center; gap: 13px; max-width: 540px; margin: 0 auto;
-    padding: 13px 14px; background: #0B2436; border: 1px solid #1C4257; border-radius: 14px;
-    box-shadow: 0 14px 38px rgba(11,36,54,0.40); animation: lp-subir 0.4s ease both; }
+    padding: 13px 14px; background: var(--ep-deep-aqua); border: 1px solid var(--ep-hairline-aqua);
+    border-radius: var(--ep-radius); box-shadow: 0 14px 38px rgba(0,29,40,0.40);
+    animation: lp-subir 0.4s ease both; }
   .lp-instalar svg { vertical-align: -0.12em; }
   @keyframes lp-subir { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .lp-instalar { animation: none; } }
@@ -92,28 +148,28 @@ export const CSS = `
   .lp-pasos { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0 0 16px; }
   .lp-paso { flex: 1; display: flex; align-items: center; gap: 7px; min-width: 0;
     font-family: inherit; font-size: 12.5px; font-weight: 700; text-align: left;
-    background: none; border: none; padding: 0; color: #7C97A3; cursor: default; }
+    background: none; border: none; padding: 0; color: var(--ep-text-soft); cursor: default; }
   .lp-paso-num { width: 23px; height: 23px; flex-shrink: 0; border-radius: 50%;
-    display: grid; place-items: center; font-size: 11.5px; font-weight: 800;
-    background: #E3EDEE; color: #7C97A3; }
+    display: grid; place-items: center; font-size: 11.5px; font-weight: 700;
+    background: var(--ep-hairline); color: var(--ep-text-soft); }
   .lp-paso-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .lp-paso.es-actual { color: #0B2436; }
-  .lp-paso.es-actual .lp-paso-num { background: #0E7C86; color: #fff; }
-  .lp-paso.es-hecho { color: #0E7C86; cursor: pointer; }
-  .lp-paso.es-hecho .lp-paso-num { background: #0E7C86; color: #fff; }
-  .lp-paso:focus-visible { outline: 2px solid #FF6B4A; outline-offset: 3px; border-radius: 4px; }
+  .lp-paso.es-actual { color: var(--ep-deep-aqua); }
+  .lp-paso.es-actual .lp-paso-num { background: var(--ep-lake-sea); color: var(--ep-white); }
+  .lp-paso.es-hecho { color: var(--ep-lake-sea); cursor: pointer; }
+  .lp-paso.es-hecho .lp-paso-num { background: var(--ep-lake-sea); color: var(--ep-white); }
+  .lp-paso:focus-visible { outline: 2px solid var(--ep-pacific-sunset); outline-offset: 3px; }
 
-  .lp-error { color: #C2402A; font-size: 12.5px; margin-top: 6px; }
-  .lp-input.es-malo { border-color: #C2402A; }
+  .lp-error { color: var(--ep-scarlet-red); font-size: 12.5px; margin-top: 6px; }
+  .lp-input.es-malo { border-color: var(--ep-scarlet-red); }
 
-  .lp-volver { background: none; border: 1.5px solid #DCE8E9; border-radius: 12px;
-    color: #0B2436; font-family: inherit; font-size: 14.5px; font-weight: 700;
-    padding: 13px 20px; cursor: pointer; }
-  .lp-volver:hover { background: #F2F8F8; }
-  .lp-volver:focus-visible { outline: 2px solid #FF6B4A; outline-offset: 2px; }
+  .lp-volver { background: none; border: 1px solid var(--ep-hairline);
+    border-radius: var(--ep-radius-sm); color: var(--ep-deep-aqua); font-family: inherit;
+    font-size: 14.5px; font-weight: 700; padding: 13px 20px; cursor: pointer; }
+  .lp-volver:hover { background: var(--ep-tint); }
+  .lp-volver:focus-visible { outline: 2px solid var(--ep-pacific-sunset); outline-offset: 2px; }
 
   .lp-cartbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
-    background: #0B2436; color: #F2F7F7; padding: 13px 24px;
+    background: var(--ep-deep-aqua); color: var(--ep-sunlight-charm); padding: 13px 24px;
     display: flex; align-items: center; justify-content: center; gap: 18px;
-    box-shadow: 0 -8px 30px rgba(11,36,54,0.35); }
+    box-shadow: 0 -8px 30px rgba(0,29,40,0.35); }
 `
