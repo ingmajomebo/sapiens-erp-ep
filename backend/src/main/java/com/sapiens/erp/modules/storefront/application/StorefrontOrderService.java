@@ -36,6 +36,7 @@ public class StorefrontOrderService {
     private final SalesOrderRepository orderRepository;
     private final StorefrontTokenService tokenService;
     private final StorefrontShipping shipping;
+    private final SalesOrderStatusHistoryRepository statusHistoryRepository;
 
     @Transactional
     public OrderResultResponse createOrder(CreateOrderRequest req, UUID accountId) {
@@ -69,6 +70,9 @@ public class StorefrontOrderService {
         }
 
         SalesOrder saved = orderRepository.save(order);
+        // Primer hito de la línea de tiempo: el instante en que entró el pedido.
+        statusHistoryRepository.save(SalesOrderStatusHistory.of(
+                saved.getId(), saved.getStatus(), null, null));
 
         return new OrderResultResponse(
                 saved.getOrderNumber(),
@@ -193,6 +197,14 @@ public class StorefrontOrderService {
         BigDecimal shippingCost = order.getShippingCost() != null
                 ? order.getShippingCost() : BigDecimal.ZERO;
 
+        // Hitos ya ocurridos. Un pedido anterior a la V59 tiene uno solo, el de
+        // su creación, y la pantalla lo pinta igual sin casos especiales.
+        List<OrderMilestoneResponse> timeline = statusHistoryRepository
+                .findAllBySalesOrderIdOrderByChangedAtAsc(order.getId()).stream()
+                .map(h -> new OrderMilestoneResponse(
+                        mapStatus(h.getStatus()), h.getChangedAt(), h.getNote()))
+                .toList();
+
         return new OrderStatusResponse(
                 order.getOrderNumber(),
                 mapStatus(order.getStatus()),
@@ -204,7 +216,11 @@ public class StorefrontOrderService {
                 subtotal,
                 shippingCost,
                 subtotal.add(shippingCost),
-                order.getCancelReason()
+                order.getCancelReason(),
+                order.getDeliveryMethod() != null ? order.getDeliveryMethod().name() : null,
+                order.getDeliveryAddress(),
+                order.getCustomer() != null ? order.getCustomer().getPhone() : null,
+                timeline
         );
     }
 

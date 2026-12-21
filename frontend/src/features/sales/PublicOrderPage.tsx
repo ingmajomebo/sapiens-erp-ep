@@ -1,82 +1,70 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { publicOrderApi, type PublicProductDto, type SalesOrderDto, type DeliveryMethod } from './api/salesApi'
 import { productImageSrc } from '../catalog/api/productApi'
 import { formatCOP } from '../../shared/currency'
+import { usePaginaInstalable, recordarPedido, ultimoPedidoGuardado } from './usePaginaInstalable'
+import { SeguimientoPedido } from './SeguimientoPedido'
+import { UNIT_LABELS, MARCA, CSS } from './pedidoKit'
+import {
+  IconoPez, IconoBarco, IconoCuchillo, IconoMoto, IconoTienda,
+  IconoCompartir, IconoAnadir, IconoCheck, IconoCerrar,
+} from './pedidoIconos'
 
 /**
- * Canal público de pedidos (REQ-VEN-001) — storefront de La Pescadería.
+ * Canal público de pedidos (REQ-VEN-001) — página de venta de Encanto Pacífico.
  * Página standalone (sin autenticación) accesible en /pedido/{token}.
- * Los textos de contacto/horario del pie son placeholders a reemplazar por el negocio.
+ *
+ * Todo texto visible pasa por `sf()`, de modo que el negocio puede cambiarlo
+ * desde Ajustes › Página de venta. Los respaldos de este archivo son los datos
+ * verificados de la marca (Brand Guideline), no texto de plantilla: si los
+ * ajustes están vacíos —un entorno nuevo, una base recién creada— la página
+ * tiene que verse correcta igual.
  */
 
-const UNIT_LABELS: Record<string, string> = {
-  KG: 'kg', LB: 'lb', UNIT: 'ud', PACKAGE: 'paq', LITER: 'L',
+
+/**
+ * Invitación a dejar la página en la pantalla de inicio. Se cierra y quien
+ * dijo que no queda en paz dos semanas.
+ */
+function AvisoInstalar({ token, sobreCarrito }: { token: string; sobreCarrito: boolean }) {
+  const { modo, instalar, descartar } = usePaginaInstalable(token)
+  if (modo === 'oculto') return null
+
+  return (
+    <aside className={`lp-instalar${sobreCarrito ? ' lp-sobre-carrito' : ''}`}
+      role="complementary" aria-label="Instalar la página de pedidos">
+      <img src="/pedido/icono-192.png" alt="" width={42} height={42}
+        style={{ borderRadius: 9, flexShrink: 0 }} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>Pide con un solo toque</div>
+        <div style={{ fontSize: 12.5, color: '#BFE0E2', lineHeight: 1.45, marginTop: 2 }}>
+          {modo === 'boton' ? (
+            'Deja Encanto Pacífico en tu pantalla de inicio.'
+          ) : (
+            <>
+              Toca <IconoCompartir size={13} /> <b>Compartir</b> y luego{' '}
+              <IconoAnadir size={13} /> <b>Añadir a pantalla de inicio</b>.
+            </>
+          )}
+        </div>
+      </div>
+      {modo === 'boton' && (
+        <button className="lp-cta" style={{ background: '#FF6B4A', padding: '10px 18px', fontSize: 13, flexShrink: 0 }}
+          onClick={() => void instalar()}>
+          Instalar
+        </button>
+      )}
+      <button type="button" onClick={descartar} aria-label="Ahora no"
+        style={{
+          flexShrink: 0, width: 30, height: 30, display: 'grid', placeItems: 'center',
+          border: 0, borderRadius: '50%', background: 'transparent', color: '#7FB3B8', cursor: 'pointer',
+        }}>
+        <IconoCerrar />
+      </button>
+    </aside>
+  )
 }
-
-const SEA_EMOJI = ['🐟', '🦐', '🦑', '🐙', '🦀', '🐚', '🦞', '🐠']
-function emojiFor(name: string) {
-  let h = 0
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 997
-  return SEA_EMOJI[h % SEA_EMOJI.length]
-}
-
-const CSS = `
-  .lp-page { min-height: 100vh; background: #F2F7F7; color: #0B2436;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    -webkit-font-smoothing: antialiased; }
-  .lp-serif { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 400; }
-  .lp-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase; }
-
-  .lp-hero { background: linear-gradient(168deg, #0B2436 0%, #0E3A4E 62%, #0E7C86 130%);
-    color: #F2F7F7; padding: 26px 24px 0; position: relative; overflow: hidden; }
-  .lp-hero-inner { max-width: 980px; margin: 0 auto; }
-  .lp-hero h1 { font-size: clamp(34px, 6vw, 58px); line-height: 1.04; letter-spacing: -0.02em;
-    font-weight: 800; margin: 22px 0 14px; }
-  .lp-hero h1 em { color: #BFE0E2; }
-  .lp-waves { display: block; width: 100%; margin-top: 40px; }
-
-  .lp-ticker { background: #FF6B4A; color: #FFF6F0; overflow: hidden; white-space: nowrap;
-    padding: 9px 0; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; }
-  .lp-ticker-track { display: inline-block; animation: lp-marquee 36s linear infinite; }
-  @keyframes lp-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-  @media (prefers-reduced-motion: reduce) {
-    .lp-ticker-track { animation: none; }
-    .lp-card, .lp-hero h1 { animation: none !important; }
-  }
-
-  .lp-section { max-width: 980px; margin: 0 auto; padding: 0 24px; }
-  .lp-props { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 34px auto; }
-  @media (max-width: 680px) { .lp-props { grid-template-columns: 1fr; } }
-
-  .lp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
-    gap: 16px; margin-top: 20px; }
-  .lp-card { background: #fff; border: 1px solid #DCE8E9; border-radius: 14px; overflow: hidden;
-    transition: transform 0.15s ease, box-shadow 0.15s ease; }
-  .lp-card:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(11,36,54,0.10); }
-  .lp-card.lp-in-cart { border-color: #0E7C86; box-shadow: 0 0 0 2px rgba(14,124,134,0.18); }
-
-  .lp-step-btn { width: 34px; height: 34px; border-radius: 9px; border: 1.5px solid #0E7C86;
-    background: #fff; color: #0E7C86; font-size: 17px; font-weight: 800; cursor: pointer;
-    font-family: inherit; line-height: 1; }
-  .lp-step-btn:hover { background: #0E7C86; color: #fff; }
-  .lp-step-btn:focus-visible, .lp-cta:focus-visible, .lp-input:focus-visible { outline: 2px solid #FF6B4A; outline-offset: 2px; }
-
-  .lp-input { width: 100%; padding: 11px 13px; border-radius: 10px; border: 1.5px solid #DCE8E9;
-    background: #fff; color: #0B2436; font-size: 14px; font-family: inherit; box-sizing: border-box; }
-  .lp-input::placeholder { color: #7C97A3; }
-
-  .lp-cta { background: #0E7C86; color: #fff; border: none; border-radius: 12px;
-    padding: 14px 28px; font-size: 15px; font-weight: 800; cursor: pointer; font-family: inherit;
-    letter-spacing: 0.01em; }
-  .lp-cta:hover { background: #0A6570; }
-  .lp-cta:disabled { opacity: 0.45; cursor: default; }
-
-  .lp-cartbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
-    background: #0B2436; color: #F2F7F7; padding: 13px 24px;
-    display: flex; align-items: center; justify-content: center; gap: 18px;
-    box-shadow: 0 -8px 30px rgba(11,36,54,0.35); }
-`
 
 // ─── Piezas ───────────────────────────────────────────────────────────────────
 
@@ -88,12 +76,12 @@ function Waves({ fill }: { fill: string }) {
   )
 }
 
-function Prop({ icon, title, text }: { icon: string; title: string; text: string }) {
+function Prop({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
   return (
     <div style={{ background: '#fff', border: '1px solid #DCE8E9', borderRadius: 14, padding: '20px 20px 18px' }}>
       <div style={{
         width: 42, height: 42, borderRadius: '50%', background: '#E7F3F4', display: 'flex',
-        alignItems: 'center', justifyContent: 'center', fontSize: 20, marginBottom: 12,
+        alignItems: 'center', justifyContent: 'center', marginBottom: 12, color: '#0E7C86',
       }}>{icon}</div>
       <div style={{ fontSize: 14.5, fontWeight: 800, marginBottom: 5 }}>{title}</div>
       <div style={{ fontSize: 13, color: '#4A6572', lineHeight: 1.55 }}>{text}</div>
@@ -116,7 +104,7 @@ function ProductCard({ product, qty, onChange }: {
       }}>
         {img
           ? <img src={img} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          : <span style={{ fontSize: 46, filter: 'saturate(0.9)' }} aria-hidden="true">{emojiFor(product.name)}</span>}
+          : <span style={{ color: '#7FB3B8' }}><IconoPez size={46} /></span>}
         <span style={{
           position: 'absolute', top: 10, left: 10, background: '#FF6B4A', color: '#fff',
           fontSize: 10, fontWeight: 800, letterSpacing: '0.1em', padding: '3px 8px', borderRadius: 20,
@@ -156,8 +144,31 @@ export function PublicOrderPage({ token }: { token: string }) {
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('PICKUP')
   const [deliveryAddress, setDeliveryAddress] = useState('')
   const [confirmed, setConfirmed] = useState<SalesOrderDto | null>(null)
+  // Paso del asistente (1 pedido · 2 entrega · 3 datos). `tocado` guarda si el
+  // cliente ya intentó avanzar: los errores no se pintan antes de eso, para no
+  // recibirlo con un formulario en rojo.
+  const [paso, setPaso] = useState(1)
+  const [tocado, setTocado] = useState(false)
+  /**
+   * Token del pedido que se está siguiendo. Entra por `?pedido=` —el enlace que
+   * el cliente guarda o comparte— y también cuando acaba de confirmar uno.
+   */
+  const [rastreando, setRastreando] = useState<string | null>(
+    () => new URLSearchParams(window.location.search).get('pedido'))
+  // El último pedido de este teléfono, para ofrecerle volver a él.
+  const [pedidoRecordado] = useState(() => ultimoPedidoGuardado())
   const orderRef = useRef<HTMLDivElement>(null)
   const catalogRef = useRef<HTMLDivElement>(null)
+
+  // El título del documento es el del panel; aquí manda la marca de la tienda.
+  // Depende de `rastreando` porque el seguimiento escribe el suyo: al cerrarlo
+  // hay que volver a poner este, y al salir de la página, el del panel.
+  const tituloDelPanel = useRef(document.title)
+  useEffect(() => {
+    const original = tituloDelPanel.current
+    if (!rastreando) document.title = 'Encanto Pacífico · Haz tu pedido'
+    return () => { document.title = original }
+  }, [rastreando])
 
   const { data: catalog, isLoading, isError } = useQuery({
     queryKey: ['public-catalog', token],
@@ -184,7 +195,11 @@ export function PublicOrderPage({ token }: { token: string }) {
         .filter(([, q]) => q > 0)
         .map(([productId, quantity]) => ({ productId, quantity })),
     }),
-    onSuccess: order => { setConfirmed(order); window.scrollTo({ top: 0 }) },
+    onSuccess: order => {
+      setConfirmed(order)
+      if (order.trackingToken) recordarPedido(order.trackingToken, order.orderNumber)
+      window.scrollTo({ top: 0 })
+    },
   })
 
   const selected = useMemo(() =>
@@ -196,12 +211,77 @@ export function PublicOrderPage({ token }: { token: string }) {
 
   const total = selected.reduce((acc, s) => acc + s.product.salePrice * s.qty, 0)
 
+  /**
+   * Validación del asistente. El nombre y el teléfono no eran obligatorios
+   * antes: un pedido sin forma de llamar al cliente no se puede confirmar, y
+   * la propia página promete que lo confirmamos por teléfono.
+   */
+  const errores: Record<string, string> = {}
+  if (selected.length === 0) {
+    errores.lineas = sf('error_lineas', 'Añade al menos un producto para seguir.')
+  }
+  if (deliveryMethod === 'DELIVERY' && !deliveryAddress.trim()) {
+    errores.direccion = sf('error_direccion', 'Escribe la dirección donde te lo llevamos.')
+  }
+  if (!contactName.trim()) {
+    errores.nombre = sf('error_nombre', 'Dinos a nombre de quién va el pedido.')
+  }
+  if (contactPhone.replace(/\D/g, '').length < 7) {
+    errores.telefono = sf('error_telefono', 'Déjanos un teléfono para confirmarte la entrega.')
+  }
+
+  // Qué revisa cada paso. El envío final los revisa todos.
+  const CAMPOS_POR_PASO: Record<number, string[]> = {
+    1: ['lineas'],
+    2: ['direccion'],
+    3: ['nombre', 'telefono'],
+  }
+  const pasoValido = (n: number) => CAMPOS_POR_PASO[n].every(k => !errores[k])
+  const malo = (k: string) => tocado && !!errores[k]
+
+  const irAlPaso = (n: number) => {
+    setPaso(n)
+    setTocado(false)
+    orderRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+  const continuar = () => (pasoValido(paso) ? irAlPaso(paso + 1) : setTocado(true))
+  const enviar = () =>
+    Object.keys(errores).length === 0 ? submitMut.mutate() : setTocado(true)
+
+  /**
+   * Abre y cierra el seguimiento dejando la URL en claro. Se usa
+   * `replaceState` en vez de una ruta propia porque el service worker y el
+   * manifest tienen por ámbito `/pedido/`: una ruta nueva fuera de ahí dejaría
+   * la pantalla fuera de lo instalado.
+   */
+  const abrirSeguimiento = (t: string) => {
+    setRastreando(t)
+    window.history.replaceState(null, '', `${window.location.pathname}?pedido=${t}`)
+    window.scrollTo({ top: 0 })
+  }
+  const cerrarSeguimiento = () => {
+    setRastreando(null)
+    window.history.replaceState(null, '', window.location.pathname)
+  }
+
   // ── Estados terminales ──────────────────────────────────────────────────────
+
+  // El seguimiento va antes que la carga del catálogo: quien entra por el
+  // enlace de su pedido no tiene por qué esperar a los productos del día.
+  if (rastreando) {
+    return (
+      <SeguimientoPedido
+        trackingToken={rastreando}
+        telefono={catalog?.storefront?.footer_phone?.trim() || MARCA.telefono}
+        onVolver={cerrarSeguimiento} />
+    )
+  }
+
   if (isLoading) {
     return (
       <div className="lp-page" style={{ display: 'grid', placeItems: 'center' }}>
         <style>{CSS}</style>
-        <div style={{ color: '#4A6572', fontSize: 14 }}>Preparando el género de hoy…</div>
+        <div style={{ color: '#4A6572', fontSize: 14 }}>Preparando lo de hoy…</div>
       </div>
     )
   }
@@ -211,10 +291,12 @@ export function PublicOrderPage({ token }: { token: string }) {
       <div className="lp-page" style={{ display: 'grid', placeItems: 'center', padding: 24 }}>
         <style>{CSS}</style>
         <div style={{ textAlign: 'center', maxWidth: 420 }}>
-          <div style={{ fontSize: 44, marginBottom: 14 }}>⚓</div>
+          <div style={{ color: '#7FB3B8', display: 'flex', justifyContent: 'center', marginBottom: 14 }}>
+            <IconoBarco size={44} />
+          </div>
           <div style={{ fontSize: 19, fontWeight: 800 }}>Este enlace de pedido no es válido o fue desactivado</div>
           <div style={{ fontSize: 14, color: '#4A6572', marginTop: 10, lineHeight: 1.6 }}>
-            Pide a la pescadería un enlace actualizado y vuelve a intentarlo.
+            Pídenos un enlace actualizado y vuelve a intentarlo.
           </div>
         </div>
       </div>
@@ -228,10 +310,10 @@ export function PublicOrderPage({ token }: { token: string }) {
         <div className="lp-hero" style={{ paddingBottom: 0 }}>
           <div className="lp-hero-inner" style={{ textAlign: 'center', padding: '30px 0 10px' }}>
             <div className="lp-eyebrow" style={{ color: '#BFE0E2' }}>{sf('confirm_eyebrow', 'Pedido recibido')}</div>
-            <h1 style={{ margin: '18px 0 10px' }}>{sf('confirm_title', '¡Marchando!')}</h1>
+            <h1 style={{ margin: '18px 0 10px' }}>{sf('confirm_title', 'Gracias por tu pedido')}</h1>
             <div style={{ fontSize: 15.5, color: '#BFE0E2', lineHeight: 1.6 }}>
               Tu pedido <b style={{ color: '#fff' }}>{confirmed.orderNumber}</b> ya está en la pizarra.<br />
-              {sf('confirm_message', 'Te contactaremos para confirmar la recogida o entrega.')}
+              {sf('confirm_message', 'Te llamamos para confirmar la entrega.')}
             </div>
           </div>
           <Waves fill="#F2F7F7" />
@@ -252,9 +334,18 @@ export function PublicOrderPage({ token }: { token: string }) {
               <span>{sf('order_total_label', 'Total estimado')}</span><span style={{ color: '#0E7C86' }}>{formatCOP(confirmed.total)}</span>
             </div>
             <div className="lp-serif" style={{ fontSize: 12.5, color: '#4A6572', marginTop: 10 }}>
-              {sf('confirm_note', 'El importe final se ajusta al peso exacto en mostrador.')}
+              {sf('confirm_note', 'El valor final se ajusta al peso exacto al momento de empacar.')}
             </div>
           </div>
+
+          {/* El pedido queda consultable sin cuenta. Si el backend no devolvió
+              token —un entorno antiguo— no se ofrece un botón que no funciona. */}
+          {confirmed.trackingToken && (
+            <button type="button" className="lp-cta" style={{ width: '100%', marginTop: 14 }}
+              onClick={() => abrirSeguimiento(confirmed.trackingToken!)}>
+              {sf('confirm_track', 'Seguir mi pedido')}
+            </button>
+          )}
         </div>
       </div>
     )
@@ -262,20 +353,20 @@ export function PublicOrderPage({ token }: { token: string }) {
 
   // ── Storefront ─────────────────────────────────────────────────────────────
   const tickerItems = catalog.products.map(p =>
-    `${emojiFor(p.name)} ${p.name.toUpperCase()} · ${formatCOP(p.salePrice)}/${UNIT_LABELS[p.unitOfMeasure] ?? ''}`)
+    `${p.name.toUpperCase()} · ${formatCOP(p.salePrice)}/${UNIT_LABELS[p.unitOfMeasure] ?? ''}`)
   const ticker = tickerItems.length > 0 ? tickerItems.join('   ✦   ') + '   ✦   ' : ''
 
   return (
     <div className="lp-page" style={{ paddingBottom: selected.length > 0 ? 80 : 0 }}>
       <style>{CSS}</style>
 
-      {/* Hero: la pizarra de la lonja */}
+      {/* Hero: la portada de la página de venta */}
       <header className="lp-hero">
         <div className="lp-hero-inner">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-              <span style={{ fontSize: 22 }} aria-hidden="true">{sf('brand_emoji', '🐟')}</span>
-              <span style={{ fontWeight: 800, fontSize: 15, letterSpacing: '0.12em' }}>{sf('brand_name', 'LA PESCADERÍA')}</span>
+              <IconoPez size={22} />
+              <span style={{ fontWeight: 800, fontSize: 15, letterSpacing: '0.12em' }}>{sf('brand_name', MARCA.nombre)}</span>
             </div>
             <span className="lp-eyebrow" style={{ color: '#BFE0E2' }}>
               {catalog.label ?? 'Pedidos en línea'}
@@ -283,21 +374,21 @@ export function PublicOrderPage({ token }: { token: string }) {
           </div>
 
           <h1>
-            {sf('hero_title_1', 'Del mar a tu mesa,')}<br />
-            <em className="lp-serif">{sf('hero_title_2', 'el mismo día.')}</em>
+            {sf('hero_title_1', `${MARCA.lema},`)}<br />
+            <em className="lp-serif">{sf('hero_title_2', 'fresco del Pacífico.')}</em>
           </h1>
           <p style={{ fontSize: 16, color: '#BFE0E2', maxWidth: 480, lineHeight: 1.65, margin: '0 0 26px' }}>
-            {sf('hero_subtitle', 'Cada mañana elegimos el mejor género de la lonja. Pide ahora y te lo preparamos como tú quieras: limpio, fileteado o en rodajas.')}
+            {sf('hero_subtitle', `${MARCA.descripcion} Pide ahora y te lo preparamos como lo quieras: limpio, en filetes o en postas.`)}
           </p>
           <button className="lp-cta" style={{ background: '#FF6B4A', marginBottom: 8 }}
             onClick={() => catalogRef.current?.scrollIntoView({ behavior: 'smooth' })}>
-            {sf('hero_cta', 'Ver el género de hoy ↓')}
+            {sf('hero_cta', 'Ver lo de hoy ↓')}
           </button>
         </div>
         <Waves fill="#F2F7F7" />
       </header>
 
-      {/* Ticker de precios de la lonja */}
+      {/* Cinta con los precios de hoy */}
       {ticker && (
         <div className="lp-ticker" role="marquee" aria-label="Precios de hoy">
           <div className="lp-ticker-track">
@@ -309,18 +400,38 @@ export function PublicOrderPage({ token }: { token: string }) {
       {/* Propuesta de valor */}
       <div className="lp-section">
         <div className="lp-props">
-          <Prop icon={sf('prop1_icon', '⚓')} title={sf('prop1_title', 'Recibido de lonja a diario')}
-            text={sf('prop1_text', 'Compramos cada madrugada en la lonja. Lo que ves es lo que ha llegado hoy.')} />
-          <Prop icon={sf('prop2_icon', '🔪')} title={sf('prop2_title', 'Preparado a tu gusto')}
-            text={sf('prop2_text', 'Indícanos en las notas cómo lo quieres: entero, limpio, en filetes o en rodajas.')} />
-          <Prop icon={sf('prop3_icon', '🛵')} title={sf('prop3_title', 'Recogida o entrega hoy')}
-            text={sf('prop3_text', 'Confirmamos tu pedido por teléfono y lo tienes listo el mismo día.')} />
+          <Prop icon={<IconoBarco />} title={sf('prop1_title', 'Pesca artesanal del Pacífico')}
+            text={sf('prop1_text', 'Traído por pescadores artesanales del Chocó. Lo que ves es lo que hay hoy.')} />
+          <Prop icon={<IconoCuchillo />} title={sf('prop2_title', 'Preparado a tu gusto')}
+            text={sf('prop2_text', 'Dinos en las notas cómo lo quieres: entero, limpio, en filetes o en postas.')} />
+          <Prop icon={<IconoMoto />} title={sf('prop3_title', 'Recoges o te lo llevamos')}
+            text={sf('prop3_text', 'Confirmamos tu pedido por teléfono y coordinamos la entrega contigo.')} />
         </div>
       </div>
 
       {/* Género del día */}
+      {/* Quien ya pidió esta semana entra buscando su pedido, no el catálogo.
+          Se le ofrece arriba, sin que tenga que haber guardado el enlace. */}
+      {pedidoRecordado && (
+        <div className="lp-section" style={{ paddingTop: 16, paddingBottom: 0 }}>
+          <button type="button" onClick={() => abrirSeguimiento(pedidoRecordado.trackingToken)}
+            style={{
+              width: '100%', display: 'flex', alignItems: 'center', gap: 11,
+              background: '#E7F3F4', border: '1.5px solid #BFE0E2', borderRadius: 12,
+              padding: '13px 16px', cursor: 'pointer', fontFamily: 'inherit',
+              fontSize: 13.5, color: '#0B2436', textAlign: 'left',
+            }}>
+            <span style={{ color: '#0E7C86', display: 'flex' }}><IconoBarco size={18} /></span>
+            <span style={{ flex: 1 }}>
+              Tu pedido <b>{pedidoRecordado.numero}</b> sigue en curso
+            </span>
+            <span style={{ color: '#0E7C86', fontWeight: 800 }}>Ver estado →</span>
+          </button>
+        </div>
+      )}
+
       <div className="lp-section" ref={catalogRef} style={{ paddingTop: 6 }}>
-        <div className="lp-eyebrow" style={{ color: '#FF6B4A' }}>{sf('catalog_eyebrow', 'El género de hoy')}</div>
+        <div className="lp-eyebrow" style={{ color: '#FF6B4A' }}>{sf('catalog_eyebrow', 'Lo de hoy')}</div>
         <h2 style={{ fontSize: 27, fontWeight: 800, margin: '8px 0 0', letterSpacing: '-0.01em' }}>
           {sf('catalog_title', 'Elige y dinos cuánto')}
         </h2>
@@ -332,98 +443,248 @@ export function PublicOrderPage({ token }: { token: string }) {
         </div>
         {catalog.products.length === 0 && (
           <div style={{ textAlign: 'center', color: '#4A6572', padding: 40 }}>
-            {sf('catalog_empty', 'Hoy no hay género publicado. Vuelve a intentarlo más tarde.')}
+            {sf('catalog_empty', 'Hoy no hay productos publicados. Vuelve a intentarlo más tarde.')}
           </div>
         )}
       </div>
 
-      {/* Tu pedido */}
+      {/*
+        Tu pedido, en tres pasos. Antes era un solo bloque que pedía productos,
+        método de entrega, dirección, nombre, teléfono, email y notas de golpe:
+        en un teléfono eso es una pared de campos. Ahora cada paso pregunta una
+        cosa y no deja pasar sin lo imprescindible de ese paso.
+      */}
       <div className="lp-section" ref={orderRef} style={{ maxWidth: 620, padding: '44px 24px 30px' }}>
         <div className="lp-eyebrow" style={{ color: '#FF6B4A' }}>{sf('order_eyebrow', 'Tu pedido')}</div>
         <h2 style={{ fontSize: 27, fontWeight: 800, margin: '8px 0 16px', letterSpacing: '-0.01em' }}>
-          {sf('order_title', 'Revisa y envía')}
+          {[
+            sf('paso1_title', 'Revisa lo que llevas'),
+            sf('paso2_title', '¿Cómo lo recibes?'),
+            sf('paso3_title', '¿A nombre de quién va?'),
+          ][paso - 1]}
         </h2>
 
+        {/* Un paso ya recorrido se puede volver a abrir; los que faltan no, o
+            se saltaría su validación. */}
+        <ol className="lp-pasos">
+          {[
+            sf('paso1_label', 'Pedido'),
+            sf('paso2_label', 'Entrega'),
+            sf('paso3_label', 'Datos'),
+          ].map((etiqueta, i) => {
+            const n = i + 1
+            const hecho = n < paso
+            return (
+              <li key={n} style={{ display: 'flex', flex: 1, minWidth: 0 }}>
+                <button type="button" disabled={!hecho}
+                  className={`lp-paso${n === paso ? ' es-actual' : ''}${hecho ? ' es-hecho' : ''}`}
+                  aria-current={n === paso ? 'step' : undefined}
+                  onClick={() => irAlPaso(n)}>
+                  <span className="lp-paso-num" aria-hidden="true">{hecho ? <IconoCheck /> : n}</span>
+                  <span className="lp-paso-txt">{etiqueta}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+
         <div style={{ background: '#fff', border: '1px solid #DCE8E9', borderRadius: 16, padding: '20px 24px' }}>
-          {selected.length === 0 ? (
-            <div style={{ fontSize: 14, color: '#4A6572', padding: '6px 0' }}>
-              {sf('order_empty', 'Aún no has elegido nada — añade género con los botones + de arriba.')}
-            </div>
-          ) : (
-            <>
-              {selected.map(({ product, qty }) => (
-                <div key={product.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 14, padding: '6px 0' }}>
-                  <span>{product.name} <span className="lp-serif" style={{ color: '#4A6572' }}>× {qty} {UNIT_LABELS[product.unitOfMeasure] ?? ''}</span></span>
-                  <span style={{ fontWeight: 700 }}>{formatCOP(product.salePrice * qty)}</span>
+
+          {/* ── Paso 1 · lo que lleva ─────────────────────────────────────── */}
+          {paso === 1 && (
+            selected.length === 0 ? (
+              <div style={{ fontSize: 14, color: '#4A6572', padding: '6px 0' }}>
+                {sf('order_empty', 'Aún no has elegido nada — añade productos con los botones + de arriba.')}
+              </div>
+            ) : (
+              <>
+                {selected.map(({ product, qty }) => (
+                  <div key={product.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 14, padding: '6px 0' }}>
+                    <span>{product.name} <span className="lp-serif" style={{ color: '#4A6572' }}>× {qty} {UNIT_LABELS[product.unitOfMeasure] ?? ''}</span></span>
+                    <span style={{ fontWeight: 700 }}>{formatCOP(product.salePrice * qty)}</span>
+                  </div>
+                ))}
+                <div style={{
+                  display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 800,
+                  borderTop: '2px solid #0B2436', marginTop: 10, paddingTop: 12,
+                }}>
+                  <span>{sf('order_total_label', 'Total estimado')}</span>
+                  <span style={{ color: '#0E7C86' }}>{formatCOP(total)}</span>
                 </div>
-              ))}
+                <div style={{ fontSize: 12.5, color: '#4A6572', marginTop: 8, lineHeight: 1.6 }}>
+                  {sf('order_weight_note', 'El valor final se ajusta al peso exacto al momento de empacar.')}
+                </div>
+              </>
+            )
+          )}
+
+          {/* ── Paso 2 · cómo lo recibe ───────────────────────────────────── */}
+          {paso === 2 && (
+            <>
+              <div style={{ display: 'flex', gap: 10 }}>
+                {([
+                  ['PICKUP', sf('pickup_label', 'Recojo en el local'), <IconoTienda key="t" size={17} />],
+                  ['DELIVERY', sf('delivery_label', 'Envío a domicilio'), <IconoMoto key="m" size={17} />],
+                ] as [DeliveryMethod, string, ReactNode][]).map(([m, label, icono]) => (
+                  <button key={m} type="button" onClick={() => setDeliveryMethod(m)}
+                    aria-pressed={deliveryMethod === m}
+                    style={{
+                      flex: 1, padding: '14px 10px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit',
+                      fontSize: 13.5, fontWeight: deliveryMethod === m ? 800 : 600,
+                      border: deliveryMethod === m ? '2px solid #0E7C86' : '1.5px solid #DCE8E9',
+                      background: deliveryMethod === m ? '#E7F3F4' : '#fff', color: '#0B2436',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
+                    }}>
+                    <span style={{ color: '#0E7C86', display: 'flex' }}>{icono}</span>{label}
+                  </button>
+                ))}
+              </div>
+
+              {deliveryMethod === 'DELIVERY' ? (
+                <div style={{ marginTop: 14 }}>
+                  <label htmlFor="lp-direccion" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 7 }}>
+                    {sf('address_label', 'Dirección de entrega')}
+                  </label>
+                  <input id="lp-direccion" className={`lp-input${malo('direccion') ? ' es-malo' : ''}`}
+                    autoComplete="street-address"
+                    aria-invalid={malo('direccion') || undefined}
+                    placeholder={sf('address_placeholder', 'Calle, número, barrio y punto de referencia')}
+                    value={deliveryAddress} onChange={e => setDeliveryAddress(e.target.value)} />
+                  {malo('direccion') && <div className="lp-error">{errores.direccion}</div>}
+                </div>
+              ) : (
+                <div style={{ fontSize: 13.5, color: '#4A6572', marginTop: 14, lineHeight: 1.6 }}>
+                  {sf('pickup_note', 'Te avisamos cuando esté empacado y listo para recoger.')}
+                </div>
+              )}
+            </>
+          )}
+
+          {/* ── Paso 3 · con quién hablamos ───────────────────────────────── */}
+          {paso === 3 && (
+            <>
+              {/* Recuento corto antes de enviar: qué lleva, cuánto y cómo lo recibe. */}
               <div style={{
-                display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 800,
-                borderTop: '2px solid #0B2436', marginTop: 10, paddingTop: 12, marginBottom: 6,
+                background: '#F2F8F8', border: '1px solid #DCE8E9', borderRadius: 11,
+                padding: '11px 14px', fontSize: 13, color: '#4A6572', lineHeight: 1.7, marginBottom: 16,
               }}>
-                <span>{sf('order_total_label', 'Total estimado')}</span><span style={{ color: '#0E7C86' }}>{formatCOP(total)}</span>
+                <b style={{ color: '#0B2436' }}>{selected.length}</b>
+                {selected.length === 1 ? ' producto · ' : ' productos · '}
+                <b style={{ color: '#0E7C86' }}>{formatCOP(total)}</b><br />
+                {deliveryMethod === 'DELIVERY'
+                  ? `${sf('delivery_label', 'Envío a domicilio')} · ${deliveryAddress.trim()}`
+                  : sf('pickup_label', 'Recojo en el local')}
+                {' · '}
+                <button type="button" onClick={() => irAlPaso(deliveryMethod === 'DELIVERY' ? 2 : 1)}
+                  style={{
+                    background: 'none', border: 'none', padding: 0, cursor: 'pointer',
+                    fontFamily: 'inherit', fontSize: 13, fontWeight: 700,
+                    color: '#0E7C86', textDecoration: 'underline',
+                  }}>
+                  {sf('review_edit', 'cambiar')}
+                </button>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div>
+                  <label htmlFor="lp-nombre" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 7 }}>
+                    {sf('name_label', 'Tu nombre')}
+                  </label>
+                  <input id="lp-nombre" className={`lp-input${malo('nombre') ? ' es-malo' : ''}`}
+                    autoComplete="name" aria-invalid={malo('nombre') || undefined}
+                    value={contactName} onChange={e => setContactName(e.target.value)} />
+                  {malo('nombre') && <div className="lp-error">{errores.nombre}</div>}
+                </div>
+                <div>
+                  <label htmlFor="lp-telefono" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 7 }}>
+                    {sf('phone_label', 'Teléfono')}
+                  </label>
+                  <input id="lp-telefono" className={`lp-input${malo('telefono') ? ' es-malo' : ''}`}
+                    type="tel" inputMode="tel" autoComplete="tel"
+                    aria-invalid={malo('telefono') || undefined}
+                    value={contactPhone} onChange={e => setContactPhone(e.target.value)} />
+                  {malo('telefono') && <div className="lp-error">{errores.telefono}</div>}
+                </div>
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label htmlFor="lp-email" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 7 }}>
+                    {sf('email_label', 'Email (opcional)')}
+                  </label>
+                  <input id="lp-email" className="lp-input" type="email" autoComplete="email"
+                    value={contactEmail} onChange={e => setContactEmail(e.target.value)} />
+                </div>
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label htmlFor="lp-notas" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 7 }}>
+                    {sf('notes_label', 'Algo que debamos saber')}
+                  </label>
+                  <textarea id="lp-notas" className="lp-input" style={{ minHeight: 62, resize: 'vertical' }}
+                    placeholder={sf('notes_placeholder', '¿Cómo lo preparamos? ¿A qué hora pasas a recogerlo?')}
+                    value={notes} onChange={e => setNotes(e.target.value)} />
+                </div>
               </div>
             </>
           )}
 
-          {/* ¿Cómo lo recibes? */}
-          <div style={{ fontSize: 13, fontWeight: 800, margin: '18px 0 10px' }}>{sf('delivery_question', '¿Cómo lo recibes?')}</div>
-          <div style={{ display: 'flex', gap: 10 }}>
-            {([['PICKUP', sf('pickup_label', '🏪 Recojo en el local')], ['DELIVERY', sf('delivery_label', '🛵 Envío a domicilio')]] as [DeliveryMethod, string][]).map(([m, label]) => (
-              <button key={m} type="button" onClick={() => setDeliveryMethod(m)}
-                style={{
-                  flex: 1, padding: '12px 10px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit',
-                  fontSize: 13.5, fontWeight: deliveryMethod === m ? 800 : 600,
-                  border: deliveryMethod === m ? '2px solid #0E7C86' : '1.5px solid #DCE8E9',
-                  background: deliveryMethod === m ? '#E7F3F4' : '#fff', color: '#0B2436',
-                }}>
-                {label}
+          {/* ── Navegación ────────────────────────────────────────────────── */}
+          <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
+            {paso > 1 && (
+              <button type="button" className="lp-volver" onClick={() => irAlPaso(paso - 1)}>
+                {sf('wizard_back', 'Atrás')}
               </button>
-            ))}
+            )}
+            {paso < 3 ? (
+              <button type="button" className="lp-cta" style={{ flex: 1 }} onClick={continuar}>
+                {sf('wizard_next', 'Continuar')}
+              </button>
+            ) : (
+              <button type="button" className="lp-cta" style={{ flex: 1 }}
+                disabled={submitMut.isPending} onClick={enviar}>
+                {submitMut.isPending
+                  ? sf('submit_pending', 'Enviando…')
+                  : `${sf('submit_button', 'Enviar pedido')} · ${formatCOP(total)}`}
+              </button>
+            )}
           </div>
-          {deliveryMethod === 'DELIVERY' && (
-            <input className="lp-input" style={{ marginTop: 10 }} placeholder={sf('address_placeholder', 'Dirección de entrega *')}
-              value={deliveryAddress} onChange={e => setDeliveryAddress(e.target.value)} />
+
+          {/* Error del paso actual que no está pegado a un campo, y el del envío. */}
+          {tocado && paso === 1 && errores.lineas && <div className="lp-error">{errores.lineas}</div>}
+          {tocado && paso === 3 && (errores.lineas || errores.direccion) && (
+            <div className="lp-error">{errores.lineas ?? errores.direccion}</div>
           )}
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 16 }}>
-            <input className="lp-input" placeholder="Tu nombre" value={contactName} onChange={e => setContactName(e.target.value)} />
-            <input className="lp-input" placeholder="Teléfono" value={contactPhone} onChange={e => setContactPhone(e.target.value)} />
-            <input className="lp-input" style={{ gridColumn: '1 / -1' }} type="email" placeholder="Email (opcional)" value={contactEmail} onChange={e => setContactEmail(e.target.value)} />
-            <textarea className="lp-input" style={{ gridColumn: '1 / -1', minHeight: 62, resize: 'vertical' }}
-              placeholder={sf('notes_placeholder', '¿Cómo lo preparamos? ¿A qué hora pasas a recogerlo?')}
-              value={notes} onChange={e => setNotes(e.target.value)} />
-          </div>
-
-          <button className="lp-cta" style={{ width: '100%', marginTop: 14 }}
-            disabled={selected.length === 0 || submitMut.isPending}
-            onClick={() => submitMut.mutate()}>
-            {submitMut.isPending ? 'Enviando…' : `${sf('submit_button', 'Enviar pedido')} · ${formatCOP(total)}`}
-          </button>
           {submitMut.isError && (
-            <div style={{ color: '#C2402A', fontSize: 13, marginTop: 10 }}>
+            <div className="lp-error" style={{ fontSize: 13, marginTop: 10 }}>
               {sf('submit_error', 'No se pudo enviar el pedido. Revisa las cantidades e inténtalo de nuevo.')}
             </div>
           )}
         </div>
       </div>
 
-      {/* Pie (placeholders del negocio) */}
+      {/*
+        Pie. La dirección de calle y el horario no son datos verificados de la
+        marca, así que no llevan respaldo: aparecen solo cuando el negocio los
+        escribe en Ajustes. Mejor un pie corto que una dirección inventada.
+      */}
       <footer style={{ background: '#0B2436', color: '#BFE0E2', marginTop: 30 }}>
         <div className="lp-section" style={{ padding: '30px 24px 34px', display: 'flex', flexWrap: 'wrap', gap: 26, justifyContent: 'space-between' }}>
           <div>
-            <div style={{ fontWeight: 800, color: '#fff', letterSpacing: '0.12em', marginBottom: 8 }}>
-              {sf('brand_emoji', '🐟')} {sf('brand_name', 'LA PESCADERÍA')}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9, color: '#fff', marginBottom: 8 }}>
+              <IconoPez size={19} />
+              <span style={{ fontWeight: 800, letterSpacing: '0.12em' }}>{sf('brand_name', MARCA.nombre)}</span>
             </div>
-            <div className="lp-serif" style={{ fontSize: 13.5 }}>{sf('footer_tagline', 'Género de lonja desde 1987')}</div>
+            <div className="lp-serif" style={{ fontSize: 13.5 }}>{sf('footer_tagline', MARCA.lema)}</div>
           </div>
           <div style={{ fontSize: 13, lineHeight: 1.9 }}>
-            {sf('footer_address', 'Calle del Puerto, 12 · Mercado Central')}<br />
-            {sf('footer_hours', 'Lunes a sábado · 8:00 – 15:00')}<br />
-            {sf('footer_phone', '+34 600 000 000')}
+            {sf('footer_address', MARCA.ciudad)}<br />
+            {catalog.storefront?.footer_hours?.trim() && (
+              <>{catalog.storefront.footer_hours.trim()}<br /></>
+            )}
+            <a href={`tel:${MARCA.telefono.replace(/\s/g, '')}`} style={{ color: 'inherit' }}>
+              {sf('footer_phone', MARCA.telefono)}
+            </a>
           </div>
         </div>
       </footer>
+
+      <AvisoInstalar token={token} sobreCarrito={selected.length > 0} />
 
       {/* Barra de carrito fija */}
       {selected.length > 0 && (

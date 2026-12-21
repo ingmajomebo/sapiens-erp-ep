@@ -110,7 +110,9 @@ public final class SalesOrderDtos {
             UUID invoiceId,
             String invoiceNumber,
             SalesInvoiceStatus invoiceStatus,
-            Instant createdAt
+            Instant createdAt,
+            /** Token de seguimiento del canal público; null en el canal administrativo. */
+            String trackingToken
     ) {
         public static OrderResponse from(SalesOrder so) {
             return from(so, null);
@@ -133,7 +135,8 @@ public final class SalesOrderDtos {
                     invoice != null ? invoice.getId() : null,
                     invoice != null ? invoice.getInvoiceNumber() : null,
                     invoice != null ? invoice.getStatus() : null,
-                    so.getCreatedAt()
+                    so.getCreatedAt(),
+                    so.getTrackingToken()
             );
         }
     }

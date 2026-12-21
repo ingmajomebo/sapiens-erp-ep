@@ -13,6 +13,7 @@ import Stocktakes from './features/inventory/Stocktakes'
 import { Purchases } from './features/purchases/Purchases'
 import { Sales } from './features/sales/Sales'
 import { PublicOrderPage } from './features/sales/PublicOrderPage'
+import { ultimoEnlaceGuardado } from './features/sales/usePaginaInstalable'
 import { Invoicing } from './features/invoicing/Invoicing'
 import { Customers } from './features/customers/Customers'
 import { CashRegister } from './features/cash/CashRegister'
@@ -90,12 +91,16 @@ function App() {
     })
   }, [brandColors])
 
-  // Canal público de pedidos: accesible sin autenticación en /pedido/{token}
-  const publicOrderMatch = window.location.pathname.match(/^\/pedido\/([A-Za-z0-9-]+)$/)
+  // Canal público de pedidos: accesible sin autenticación en /pedido/{token}.
+  // El token puede venir vacío: el icono que el cliente instaló en su teléfono
+  // abre en /pedido/ a secas, porque el manifest es uno solo para todos los
+  // enlaces. En ese caso se reabre el último enlace por el que entró.
+  const publicOrderMatch = window.location.pathname.match(/^\/pedido\/([A-Za-z0-9-]*)$/)
   if (publicOrderMatch) {
+    const token = publicOrderMatch[1] || ultimoEnlaceGuardado() || ''
     return (
       <div data-theme={theme}>
-        <PublicOrderPage token={publicOrderMatch[1]} />
+        <PublicOrderPage token={token} />
       </div>
     )
   }

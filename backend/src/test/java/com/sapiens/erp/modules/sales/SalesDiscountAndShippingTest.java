@@ -41,6 +41,7 @@ class SalesDiscountAndShippingTest {
     @Mock ProductRepository productRepository;
     @Mock UserRepository userRepository;
     @Mock SalesInvoiceRepository invoiceRepository;
+    @Mock SalesOrderStatusHistoryRepository statusHistoryRepository;
 
     SalesOrderService service;
     Product pargo;
@@ -48,7 +49,7 @@ class SalesDiscountAndShippingTest {
     @BeforeEach
     void setUp() {
         service = new SalesOrderService(orderRepository, customerRepository, productRepository,
-                userRepository, invoiceRepository);
+                userRepository, invoiceRepository, statusHistoryRepository);
         pargo = Product.create("Pargo Rojo Platero", null, null, BigDecimal.ZERO, null);
         pargo.setSalePrice(new BigDecimal("50000"));
         when(productRepository.findByIdAndDeletedAtIsNull(pargo.getId())).thenReturn(Optional.of(pargo));

@@ -248,7 +248,20 @@ public final class StorefrontDtos {
             BigDecimal subtotal,
             BigDecimal shippingCost,
             BigDecimal total,
-            String cancelReason
+            String cancelReason,
+            /** PICKUP o DELIVERY: decide si la pantalla habla de recoger o de llevar. */
+            String deliveryMethod,
+            String deliveryAddress,
+            String contactPhone,
+            /** Hitos ya ocurridos, del más antiguo al más reciente. */
+            List<OrderMilestoneResponse> timeline
+    ) {}
+
+    /** Un paso ya cumplido del pedido, con la hora en que ocurrió. */
+    public record OrderMilestoneResponse(
+            String status,
+            Instant at,
+            String note
     ) {}
 
     /* ── Cuentas ─────────────────────────────────────────────────────────── */

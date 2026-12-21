@@ -45,6 +45,36 @@ export interface SalesOrderDto {
   invoiceNumber: string | null
   invoiceStatus: SalesInvoiceStatus | null
   createdAt: string
+  /** Token de seguimiento del canal público; null en el canal administrativo. */
+  trackingToken: string | null
+}
+
+/** Estado del pedido tal como lo ve el cliente, sin autenticación. */
+export type EstadoSeguimiento =
+  | 'RECEIVED' | 'PREPARING' | 'DISPATCHED' | 'DELIVERED' | 'CANCELLED'
+
+export interface HitoPedidoDto {
+  status: EstadoSeguimiento
+  at: string
+  note: string | null
+}
+
+export interface SeguimientoPedidoDto {
+  number: string
+  status: EstadoSeguimiento
+  placedAt: string
+  customerName: string
+  shippingCity: string | null
+  paymentMethod: string | null
+  lines: { productName: string; presentationName: string | null; quantity: number; unitPrice: number; lineTotal: number }[]
+  subtotal: number
+  shippingCost: number
+  total: number
+  cancelReason: string | null
+  deliveryMethod: DeliveryMethod | null
+  deliveryAddress: string | null
+  contactPhone: string | null
+  timeline: HitoPedidoDto[]
 }
 
 export interface SalesInvoiceDto {
@@ -357,6 +387,12 @@ export const publicOrderApi = {
 
   create: async (token: string, req: Omit<CreateSalesOrderDto, 'customerId'>): Promise<SalesOrderDto> => {
     const { data } = await client.post(`/public/orders/${token}`, req)
+    return data
+  },
+
+  /** Seguimiento sin cuenta. El token sale del pedido recién creado. */
+  track: async (trackingToken: string): Promise<SeguimientoPedidoDto> => {
+    const { data } = await client.get(`/public/orders/track/${trackingToken}`)
     return data
   },
 }

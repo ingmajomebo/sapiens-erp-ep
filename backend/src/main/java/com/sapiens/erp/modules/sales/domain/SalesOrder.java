@@ -7,7 +7,9 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 
@@ -98,6 +100,17 @@ public class SalesOrder extends AuditableEntity {
         so.deliveryMethod = deliveryMethod != null ? deliveryMethod : DeliveryMethod.PICKUP;
         so.deliveryAddress = deliveryAddress;
         return so;
+    }
+
+    /**
+     * Token opaco con el que el cliente consulta su pedido sin tener cuenta.
+     * Se genera aquí y no en el módulo de la tienda para que el canal del
+     * enlace público no dependa del bounded context del storefront.
+     */
+    public void assignTrackingToken() {
+        byte[] bytes = new byte[24];
+        new SecureRandom().nextBytes(bytes);
+        this.trackingToken = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     public void cancel(String reason) {

@@ -26,6 +26,7 @@ public class SalesOrderService {
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
     private final SalesInvoiceRepository invoiceRepository;
+    private final SalesOrderStatusHistoryRepository statusHistoryRepository;
 
     @Transactional(readOnly = true)
     public List<OrderResponse> listFiltered(String statusStr) {
@@ -65,7 +66,9 @@ public class SalesOrderService {
                 req.deliveryMethod(), req.deliveryAddress());
         order.setShippingCost(normalizeShipping(req.shippingCost()));
         addValidatedLines(order, req.lines(), true);
-        return OrderResponse.from(orderRepository.save(order));
+        SalesOrder saved = orderRepository.save(order);
+        recordMilestone(saved, null);
+        return OrderResponse.from(saved);
     }
 
     /** Canal público: mismo tipo de entidad y mismo estado inicial que el canal administrativo. */
@@ -79,7 +82,12 @@ public class SalesOrderService {
                 req.deliveryMethod(), req.deliveryAddress());
         // El descuento NO se acepta por este canal: lo pacta quien vende, no quien compra.
         addValidatedLines(order, req.lines(), false);
-        return OrderResponse.from(orderRepository.save(order));
+        // Con este token el cliente vuelve a su pedido desde el teléfono sin
+        // tener cuenta. Solo lo recibe quien acaba de hacerlo.
+        order.assignTrackingToken();
+        SalesOrder saved = orderRepository.save(order);
+        recordMilestone(saved, null);
+        return OrderResponse.from(saved);
     }
 
     @Transactional
@@ -90,7 +98,9 @@ public class SalesOrderService {
         SalesOrder order = orderRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new SalesOrderNotFoundException(id));
         order.transitionTo(status);
-        return OrderResponse.from(orderRepository.save(order));
+        SalesOrder saved = orderRepository.save(order);
+        recordMilestone(saved, null);
+        return OrderResponse.from(saved);
     }
 
     /** Cancela el pedido registrando la novedad (obligatoria). */
@@ -99,7 +109,18 @@ public class SalesOrderService {
         SalesOrder order = orderRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new SalesOrderNotFoundException(id));
         order.cancel(reason.trim());
-        return OrderResponse.from(orderRepository.save(order));
+        SalesOrder saved = orderRepository.save(order);
+        recordMilestone(saved, reason.trim());
+        return OrderResponse.from(saved);
+    }
+
+    /**
+     * Deja el hito del estado en que acaba de quedar el pedido. El historial es
+     * de solo inserción: aquí nunca se actualiza ni se borra una fila anterior.
+     */
+    private void recordMilestone(SalesOrder order, String note) {
+        statusHistoryRepository.save(SalesOrderStatusHistory.of(
+                order.getId(), order.getStatus(), note, order.getCreatedBy()));
     }
 
     private void validateDelivery(DeliveryMethod method, String address) {
