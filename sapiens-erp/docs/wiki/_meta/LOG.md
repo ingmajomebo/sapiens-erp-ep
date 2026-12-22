@@ -26,7 +26,8 @@
   el resumen de confirmación y en el rastreo del cliente.
 - Los botones +/− **no borran** las opciones ya elegidas: solo hablan de cuánto.
 - Textos nuevos editables desde Ajustes › Página de venta: `opt_size_*`,
-  `opt_pack_*` y `sheet_add` / `sheet_update` / `sheet_remove`.
+  `opt_piece_one` / `opt_piece_many`, `opt_pack_*` y `sheet_add` /
+  `sheet_update` / `sheet_remove`.
 
 ## [2026-12-22] refactor | Los iconos de la página de venta salen de Lucide
 
