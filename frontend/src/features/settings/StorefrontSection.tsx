@@ -102,6 +102,8 @@ const GROUPS: Group[] = [
       { key: 'opt_size_1000', label: 'Opción — pieza grande' },
       { key: 'opt_size_free', label: 'Opción — sin porcionar' },
       { key: 'opt_size_prefix', label: 'Antes del gramaje en el pedido', help: 'Se lee «Piezas de 500 g» en la línea que llega al ERP' },
+      { key: 'opt_piece_one', label: 'Una pieza', help: 'El contador de la ficha dice «1 pieza»' },
+      { key: 'opt_piece_many', label: 'Varias piezas', help: 'El contador de la ficha dice «3 piezas»' },
       { key: 'opt_pack_title', label: 'Título — presentación' },
       { key: 'opt_pack_tray', label: 'Opción — en bandeja' },
       { key: 'opt_pack_vacuum', label: 'Opción — al vacío' },

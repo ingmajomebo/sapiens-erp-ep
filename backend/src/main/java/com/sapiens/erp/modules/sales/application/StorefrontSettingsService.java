@@ -38,7 +38,7 @@ public class StorefrontSettingsService {
             "cart_continue", "cart_keep", "cart_browse",
             // Ficha del producto: cómo lo quiere el cliente.
             "opt_size_title", "opt_size_250", "opt_size_500", "opt_size_1000",
-            "opt_size_free", "opt_size_prefix",
+            "opt_size_free", "opt_size_prefix", "opt_piece_one", "opt_piece_many",
             "opt_pack_title", "opt_pack_tray", "opt_pack_vacuum",
             "sheet_add", "sheet_update", "sheet_remove",
             "confirm_eyebrow", "confirm_title", "confirm_message", "confirm_note",
