@@ -98,6 +98,7 @@ export const CSS = `
   @media (prefers-reduced-motion: reduce) {
     .lp-ticker-track { animation: none; }
     .lp-card, .lp-hero h1 { animation: none !important; }
+    .lp-cart-fondo, .lp-cart-panel { animation: none !important; }
   }
 
   .lp-section { max-width: 980px; margin: 0 auto; padding: 0 24px; }
@@ -168,8 +169,75 @@ export const CSS = `
   .lp-volver:hover { background: var(--ep-tint); }
   .lp-volver:focus-visible { outline: 2px solid var(--ep-pacific-sunset); outline-offset: 2px; }
 
+  /*
+   * Tirador del carrito. Es un botón entero y no una barra con un botón dentro:
+   * en un teléfono, el pulgar cae en cualquier punto de los 48 px de alto, y
+   * todos abren el carrito.
+   */
   .lp-cartbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
-    background: var(--ep-deep-aqua); color: var(--ep-sunlight-charm); padding: 13px 24px;
+    width: 100%; border: none; font-family: inherit; cursor: pointer; text-align: left;
+    background: var(--ep-deep-aqua); color: var(--ep-sunlight-charm);
+    padding: 13px calc(24px + env(safe-area-inset-right)) calc(13px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));
     display: flex; align-items: center; justify-content: center; gap: 18px;
     box-shadow: 0 -8px 30px rgba(0,29,40,0.35); }
+  .lp-cartbar:hover { background: #002d3c; }
+  .lp-cartbar:focus-visible { outline: 2px solid var(--ep-pacific-sunset); outline-offset: -4px; }
+  /* Cuántos lleva, sobre el icono del carrito. */
+  .lp-cart-cuenta { position: absolute; top: -7px; right: -8px; min-width: 18px; height: 18px;
+    padding: 0 5px; box-sizing: border-box; border-radius: 9px;
+    background: var(--ep-pacific-sunset); color: var(--ep-white);
+    font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+
+  /*
+   * El carrito. Cajón lateral en pantalla ancha y hoja inferior en el teléfono:
+   * el mismo nodo, porque es el mismo carrito, y porque duplicarlo obligaría a
+   * mantener dos listas de líneas que tienen que decir lo mismo.
+   */
+  .lp-cart-fondo { position: fixed; inset: 0; z-index: 70; border: none; padding: 0;
+    background: rgba(0, 29, 40, 0.52); cursor: pointer;
+    animation: lp-fundido 0.18s ease both; }
+  @keyframes lp-fundido { from { opacity: 0; } to { opacity: 1; } }
+
+  .lp-cart-panel { position: fixed; z-index: 71; top: 0; right: 0; bottom: 0;
+    width: min(430px, 100%); display: flex; flex-direction: column;
+    background: var(--ep-cream); color: var(--ep-deep-aqua);
+    box-shadow: -14px 0 44px rgba(0,29,40,0.38);
+    animation: lp-entrar-lado 0.22s ease both; }
+  @keyframes lp-entrar-lado { from { transform: translateX(100%); } to { transform: none; } }
+
+  .lp-cart-cab { display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+    padding: 17px 18px 14px; border-bottom: 1px solid var(--ep-hairline); }
+  .lp-cart-lineas { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 2px 18px; }
+  .lp-cart-pie { flex-shrink: 0; padding: 15px 18px calc(17px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--ep-hairline); background: var(--ep-white); }
+
+  /* Una línea del carrito: miniatura, nombre, cantidad y lo que suma. */
+  .lp-linea { display: flex; align-items: center; gap: 12px; padding: 13px 0;
+    border-bottom: 1px solid var(--ep-hairline); }
+  .lp-linea:last-child { border-bottom: none; }
+  .lp-linea-foto { width: 54px; height: 54px; flex-shrink: 0; border-radius: var(--ep-radius-sm);
+    object-fit: cover; background: var(--ep-tint); display: grid; place-items: center;
+    color: var(--ep-text-soft); }
+  .lp-quitar { width: 30px; height: 30px; flex-shrink: 0; display: grid; place-items: center;
+    border: none; border-radius: var(--ep-radius-sm); background: transparent;
+    color: var(--ep-text-soft); cursor: pointer; }
+  .lp-quitar:hover { background: rgba(154,35,39,0.10); color: var(--ep-scarlet-red); }
+  .lp-quitar:focus-visible { outline: 2px solid var(--ep-pacific-sunset); outline-offset: 1px; }
+
+  /* Pasos de media unidad dentro de una línea: más pequeños que los del catálogo. */
+  .lp-step-mini { width: 28px; height: 28px; border-radius: var(--ep-radius-sm);
+    border: 1px solid var(--ep-lake-sea); background: var(--ep-white); color: var(--ep-lake-sea);
+    font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit; line-height: 1;
+    flex-shrink: 0; }
+  .lp-step-mini:hover { background: var(--ep-lake-sea); color: var(--ep-white); }
+  .lp-step-mini:focus-visible { outline: 2px solid var(--ep-pacific-sunset); outline-offset: 2px; }
+
+  @media (max-width: 560px) {
+    .lp-cart-panel { top: auto; left: 0; width: auto; max-height: 88vh;
+      border-radius: var(--ep-radius) var(--ep-radius) 0 0;
+      box-shadow: 0 -14px 44px rgba(0,29,40,0.38);
+      animation-name: lp-entrar-abajo; }
+    @keyframes lp-entrar-abajo { from { transform: translateY(100%); } to { transform: none; } }
+  }
 `

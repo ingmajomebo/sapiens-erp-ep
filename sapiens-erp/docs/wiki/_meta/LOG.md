@@ -6,6 +6,21 @@
 
 ---
 
+## [2026-12-21] feat | La página de venta tiene carrito
+
+- `/pedido/{token}` pasa de barra de total a carrito de verdad: la barra abre un
+  panel —cajón lateral en pantalla ancha, hoja inferior en el teléfono— donde se
+  corrigen cantidades y se sacan productos sin volver a buscarlos en la rejilla
+- El carrito **sobrevive al refresco**: `useCarrito` lo guarda en el navegador
+  del cliente (`encanto:carrito`), atado al token del enlace y con 18 h de vida.
+  Se vacía al confirmar el pedido y se poda contra el catálogo del día
+- El paso 1 del asistente y el carrito comparten `LineaDelPedido`: una sola
+  lista, vista desde dos sitios
+- Textos nuevos editables desde Ajustes › Página de venta: `cart_title`,
+  `cart_empty`, `cart_continue`, `cart_keep`, `cart_browse`, `order_weight_note`
+
+---
+
 ## [2026-12-21] feat | Pedidos de Rappi y DiDi entran al ERP
 
 - Módulo **Marketplace** nuevo: [[modules/marketplace/module]]

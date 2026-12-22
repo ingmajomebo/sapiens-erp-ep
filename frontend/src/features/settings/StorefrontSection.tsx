@@ -76,7 +76,19 @@ const GROUPS: Group[] = [
       { key: 'notes_placeholder', label: 'Campo de notas', kind: 'area' },
       { key: 'submit_button', label: 'Botón de enviar', help: 'El total se añade automáticamente al final' },
       { key: 'submit_error', label: 'Mensaje si falla el envío', kind: 'area' },
-      { key: 'cart_button', label: 'Botón de la barra del carrito' },
+    ],
+  },
+  {
+    title: 'Carrito',
+    description: 'La barra fija de abajo y el carrito que se abre al tocarla.',
+    fields: [
+      { key: 'cart_button', label: 'Botón de la barra', help: 'Abre el carrito. El número de productos y el total se añaden solos' },
+      { key: 'cart_title', label: 'Título del carrito' },
+      { key: 'cart_empty', label: 'Mensaje con el carrito vacío', kind: 'area' },
+      { key: 'cart_continue', label: 'Botón — pasar al pedido' },
+      { key: 'cart_keep', label: 'Botón — seguir eligiendo' },
+      { key: 'cart_browse', label: 'Botón — ir al catálogo' },
+      { key: 'order_weight_note', label: 'Nota del peso', kind: 'area', help: 'Debajo del total, en el carrito y en el pedido' },
     ],
   },
   {

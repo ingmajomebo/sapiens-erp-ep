@@ -33,7 +33,9 @@ public class StorefrontSettingsService {
             "delivery_question", "pickup_label", "delivery_label",
             "address_placeholder", "notes_placeholder",
             "submit_button", "submit_error",
-            "cart_button",
+            "order_weight_note",
+            "cart_button", "cart_title", "cart_empty",
+            "cart_continue", "cart_keep", "cart_browse",
             "confirm_eyebrow", "confirm_title", "confirm_message", "confirm_note",
             "footer_tagline", "footer_address", "footer_hours", "footer_phone"
     );

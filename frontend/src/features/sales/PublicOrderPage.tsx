@@ -4,12 +4,13 @@ import { publicOrderApi, type PublicProductDto, type SalesOrderDto, type Deliver
 import { productImageSrc, CONSERVATION_LABELS, type Conservation } from '../catalog/api/productApi'
 import { formatCOP } from '../../shared/currency'
 import { usePaginaInstalable, recordarPedido, ultimoPedidoGuardado } from './usePaginaInstalable'
+import { useCarrito } from './useCarrito'
 import { SeguimientoPedido } from './SeguimientoPedido'
 import { useFuentesDeLaMarca } from './fuentesDeLaMarca'
 import { UNIT_LABELS, MARCA, CSS } from './pedidoKit'
 import {
   IconoPez, IconoBarco, IconoCuchillo, IconoMoto, IconoTienda,
-  IconoCompartir, IconoAnadir, IconoCheck, IconoCerrar, Logotipo,
+  IconoCompartir, IconoAnadir, IconoCheck, IconoCerrar, IconoCarrito, IconoBasura, Logotipo,
 } from './pedidoIconos'
 
 /**
@@ -144,10 +145,184 @@ function ProductCard({ product, qty, onChange }: {
   )
 }
 
+/** Lo que el cliente lleva de un producto. */
+type Elegido = { product: PublicProductDto; qty: number }
+
+/** Texto configurable de la página, con su respaldo. */
+type TextoDeLaPagina = (key: string, fallback: string) => string
+
+/**
+ * Una línea del pedido. Lleva sus propios botones de cantidad y el de sacarla:
+ * antes, para corregir medio kilo había que volver a buscar el producto en la
+ * rejilla, que es lo que convierte una lista en un carrito.
+ *
+ * La usan el carrito y el paso 1 del pedido, que son la misma lista mirada
+ * desde dos sitios.
+ */
+function LineaDelPedido({ product, qty, onChange }: {
+  product: PublicProductDto
+  qty: number
+  onChange: (next: number) => void
+}) {
+  const unit = UNIT_LABELS[product.unitOfMeasure] ?? product.unitOfMeasure
+  const img = productImageSrc(product.imageUrl)
+  return (
+    <div className="lp-linea">
+      {img
+        ? <img className="lp-linea-foto" src={img} alt="" />
+        : <div className="lp-linea-foto"><IconoPez size={24} /></div>}
+
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.3 }}>{product.name}</div>
+        <div style={{ fontSize: 12.5, color: 'var(--ep-text-muted)', marginTop: 2 }}>
+          {formatCOP(product.salePrice)} el {unit}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 9 }}>
+          <button type="button" className="lp-step-mini"
+            aria-label={`Quitar media ${unit} de ${product.name}`}
+            onClick={() => onChange(qty - 0.5)}>−</button>
+          <span style={{
+            minWidth: 54, textAlign: 'center', fontSize: 13.5, fontWeight: 700,
+            color: 'var(--ep-deep-aqua)',
+          }}>{qty} {unit}</span>
+          <button type="button" className="lp-step-mini"
+            aria-label={`Añadir media ${unit} de ${product.name}`}
+            onClick={() => onChange(qty + 0.5)}>+</button>
+        </div>
+      </div>
+
+      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+        <div style={{ fontSize: 14.5, fontWeight: 700 }}>{formatCOP(product.salePrice * qty)}</div>
+        <button type="button" className="lp-quitar" style={{ marginTop: 7, marginLeft: 'auto' }}
+          aria-label={`Sacar ${product.name} del pedido`}
+          onClick={() => onChange(0)}>
+          <IconoBasura />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * El carrito abierto: cajón lateral en pantalla ancha, hoja inferior en el
+ * teléfono. Es un mismo nodo con dos presentaciones y no dos componentes,
+ * porque es un solo carrito y dos listas acabarían diciendo cosas distintas.
+ */
+function CarritoPanel({ elegidos, total, sf, onCambiar, onCerrar, onContinuar, onVerCatalogo }: {
+  elegidos: Elegido[]
+  total: number
+  sf: TextoDeLaPagina
+  onCambiar: (productId: string, cantidad: number) => void
+  onCerrar: () => void
+  onContinuar: () => void
+  onVerCatalogo: () => void
+}) {
+  const cerrarRef = useRef<HTMLButtonElement>(null)
+
+  /*
+   * Escape cierra, el foco entra en el panel y la página de atrás deja de
+   * arrastrarse: sin esto, el dedo que recorre el carrito mueve el catálogo.
+   */
+  useEffect(() => {
+    cerrarRef.current?.focus()
+    const alTeclear = (e: KeyboardEvent) => { if (e.key === 'Escape') onCerrar() }
+    document.addEventListener('keydown', alTeclear)
+    const desbordeAnterior = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', alTeclear)
+      document.body.style.overflow = desbordeAnterior
+    }
+  }, [onCerrar])
+
+  const vacio = elegidos.length === 0
+
+  return (
+    <>
+      <button type="button" className="lp-cart-fondo" tabIndex={-1}
+        aria-label={sf('cart_close', 'Cerrar el carrito')} onClick={onCerrar} />
+
+      <aside className="lp-cart-panel" role="dialog" aria-modal="true"
+        aria-label={sf('cart_title', 'Tu carrito')}>
+
+        <div className="lp-cart-cab">
+          <span style={{ color: 'var(--ep-lake-sea)', display: 'flex' }}><IconoCarrito size={21} /></span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 16, fontWeight: 700 }}>{sf('cart_title', 'Tu carrito')}</div>
+            <div style={{ fontSize: 12.5, color: 'var(--ep-text-muted)', marginTop: 1 }}>
+              {vacio
+                ? sf('cart_empty_sub', 'Todavía no lleva nada')
+                : `${elegidos.length} producto${elegidos.length !== 1 ? 's' : ''}`}
+            </div>
+          </div>
+          <button ref={cerrarRef} type="button" className="lp-quitar"
+            aria-label={sf('cart_close', 'Cerrar el carrito')} onClick={onCerrar}>
+            <IconoCerrar />
+          </button>
+        </div>
+
+        <div className="lp-cart-lineas">
+          {vacio ? (
+            <div style={{
+              padding: '36px 6px', textAlign: 'center',
+              color: 'var(--ep-text-muted)', fontSize: 13.5, lineHeight: 1.65,
+            }}>
+              {sf('cart_empty', 'Aún no has elegido nada. Añade productos con los botones + del catálogo.')}
+            </div>
+          ) : elegidos.map(({ product, qty }) => (
+            <LineaDelPedido key={product.id} product={product} qty={qty}
+              onChange={next => onCambiar(product.id, next)} />
+          ))}
+        </div>
+
+        <div className="lp-cart-pie">
+          {!vacio && (
+            <>
+              <div style={{
+                display: 'flex', justifyContent: 'space-between', alignItems: 'baseline',
+                fontSize: 15.5, fontWeight: 700,
+              }}>
+                <span>{sf('order_total_label', 'Total estimado')}</span>
+                <span style={{ color: 'var(--ep-lake-sea)', fontSize: 19 }}>{formatCOP(total)}</span>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--ep-text-muted)', margin: '6px 0 13px', lineHeight: 1.55 }}>
+                {sf('order_weight_note', 'El valor final se ajusta al peso exacto al momento de empacar.')}
+              </div>
+            </>
+          )}
+
+          <button type="button" className="lp-cta" style={{ width: '100%' }}
+            onClick={vacio ? onVerCatalogo : onContinuar}>
+            {vacio
+              ? sf('cart_browse', 'Ver el catálogo')
+              : sf('cart_continue', 'Continuar con el pedido →')}
+          </button>
+
+          {!vacio && (
+            <button type="button" onClick={onCerrar} style={{
+              width: '100%', marginTop: 9, padding: '10px 0', background: 'none', border: 'none',
+              fontFamily: 'inherit', fontSize: 13.5, fontWeight: 700,
+              color: 'var(--ep-lake-sea)', cursor: 'pointer',
+            }}>
+              {sf('cart_keep', 'Seguir eligiendo')}
+            </button>
+          )}
+        </div>
+      </aside>
+    </>
+  )
+}
+
 // ─── Página ───────────────────────────────────────────────────────────────────
 
 export function PublicOrderPage({ token }: { token: string }) {
-  const [quantities, setQuantities] = useState<Record<string, number>>({})
+  /*
+   * El carrito sale de su propio hook porque sobrevive al refresco: guardarlo
+   * en un `useState` suelto era perderlo cada vez que el teléfono descargaba
+   * la pestaña.
+   */
+  const { cantidades: quantities, poner, vaciar, ajustarAlCatalogo } = useCarrito(token)
+  const [carritoAbierto, setCarritoAbierto] = useState(false)
   const [contactName, setContactName] = useState('')
   const [contactPhone, setContactPhone] = useState('')
   const [contactEmail, setContactEmail] = useState('')
@@ -213,10 +388,18 @@ export function PublicOrderPage({ token }: { token: string }) {
     }),
     onSuccess: order => {
       setConfirmed(order)
+      // El carrito se guarda; sin esto, el pedido ya enviado reaparecería mañana.
+      vaciar()
+      setCarritoAbierto(false)
       if (order.trackingToken) recordarPedido(order.trackingToken, order.orderNumber)
       window.scrollTo({ top: 0 })
     },
   })
+
+  // Un carrito guardado puede nombrar algo que hoy ya no se vende.
+  useEffect(() => {
+    if (catalog) ajustarAlCatalogo(catalog.products.map(p => p.id))
+  }, [catalog, ajustarAlCatalogo])
 
   const selected = useMemo(() =>
     Object.entries(quantities)
@@ -269,6 +452,19 @@ export function PublicOrderPage({ token }: { token: string }) {
     orderRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
   const continuar = () => (pasoValido(paso) ? irAlPaso(paso + 1) : setTocado(true))
+
+  const verCatalogo = () => {
+    setCarritoAbierto(false)
+    catalogRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+  /*
+   * El carrito ya es el paso 1 —ahí se revisa y se corrige lo que lleva—, así
+   * que de él se sale al 2 y no a una segunda lista que diría lo mismo.
+   */
+  const continuarDesdeCarrito = () => {
+    setCarritoAbierto(false)
+    irAlPaso(2)
+  }
   const enviar = () =>
     Object.keys(errores).length === 0 ? submitMut.mutate() : setTocado(true)
 
@@ -484,7 +680,7 @@ export function PublicOrderPage({ token }: { token: string }) {
         <div className="lp-grid">
           {productosVisibles.map(p => (
             <ProductCard key={p.id} product={p} qty={quantities[p.id] ?? 0}
-              onChange={next => setQuantities(prev => ({ ...prev, [p.id]: next }))} />
+              onChange={next => poner(p.id, next)} />
           ))}
         </div>
         {productosVisibles.length === 0 && (
@@ -541,16 +737,19 @@ export function PublicOrderPage({ token }: { token: string }) {
           {/* ── Paso 1 · lo que lleva ─────────────────────────────────────── */}
           {paso === 1 && (
             selected.length === 0 ? (
-              <div style={{ fontSize: 14, color: 'var(--ep-text-muted)', padding: '6px 0' }}>
-                {sf('order_empty', 'Aún no has elegido nada — añade productos con los botones + de arriba.')}
+              <div style={{ padding: '6px 0' }}>
+                <div style={{ fontSize: 14, color: 'var(--ep-text-muted)', lineHeight: 1.6 }}>
+                  {sf('order_empty', 'Aún no has elegido nada — añade productos con los botones + de arriba.')}
+                </div>
+                <button type="button" className="lp-cta" style={{ marginTop: 14 }} onClick={verCatalogo}>
+                  {sf('cart_browse', 'Ver el catálogo')}
+                </button>
               </div>
             ) : (
               <>
                 {selected.map(({ product, qty }) => (
-                  <div key={product.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 14, padding: '6px 0' }}>
-                    <span>{product.name} <span style={{ color: 'var(--ep-text-muted)' }}>× {qty} {UNIT_LABELS[product.unitOfMeasure] ?? ''}</span></span>
-                    <span style={{ fontWeight: 700 }}>{formatCOP(product.salePrice * qty)}</span>
-                  </div>
+                  <LineaDelPedido key={product.id} product={product} qty={qty}
+                    onChange={next => poner(product.id, next)} />
                 ))}
                 <div style={{
                   display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 700,
@@ -731,17 +930,32 @@ export function PublicOrderPage({ token }: { token: string }) {
 
       <AvisoInstalar token={token} sobreCarrito={selected.length > 0} />
 
-      {/* Barra de carrito fija */}
-      {selected.length > 0 && (
-        <div className="lp-cartbar">
-          <span style={{ fontSize: 14 }}>
+      {/* Tirador del carrito: fijo abajo mientras lleve algo. */}
+      {selected.length > 0 && !carritoAbierto && (
+        <button type="button" className="lp-cartbar"
+          aria-label={`${sf('cart_title', 'Tu carrito')}: ${selected.length} producto${selected.length !== 1 ? 's' : ''}, ${formatCOP(total)}`}
+          onClick={() => setCarritoAbierto(true)}>
+          <span style={{ position: 'relative', display: 'flex', flexShrink: 0 }} aria-hidden="true">
+            <IconoCarrito size={21} />
+            <span className="lp-cart-cuenta">{selected.length}</span>
+          </span>
+          <span style={{ fontSize: 14 }} aria-hidden="true">
             <b>{selected.length}</b> producto{selected.length !== 1 ? 's' : ''} · <b style={{ color: 'var(--ep-on-aqua-muted)' }}>{formatCOP(total)}</b>
           </span>
-          <button className="lp-cta" style={{ background: 'var(--ep-pacific-sunset)', padding: '10px 20px', fontSize: 14 }}
-            onClick={() => orderRef.current?.scrollIntoView({ behavior: 'smooth' })}>
-            {sf('cart_button', 'Revisar pedido →')}
-          </button>
-        </div>
+          <span className="lp-cta" aria-hidden="true"
+            style={{ display: 'inline-block', padding: '10px 20px', fontSize: 14 }}>
+            {sf('cart_button', 'Ver el carrito →')}
+          </span>
+        </button>
+      )}
+
+      {carritoAbierto && (
+        <CarritoPanel
+          elegidos={selected} total={total} sf={sf}
+          onCambiar={poner}
+          onCerrar={() => setCarritoAbierto(false)}
+          onContinuar={continuarDesdeCarrito}
+          onVerCatalogo={verCatalogo} />
       )}
     </div>
   )
