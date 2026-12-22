@@ -306,11 +306,15 @@ export const CSS = `
     margin-top: 9px; line-height: 1.45; }
 
   @media (max-width: 560px) {
-    .lp-ficha { top: auto; bottom: 0; left: 0; transform: none;
-      width: 100%; max-height: 92vh;
-      border-radius: var(--ep-radius) var(--ep-radius) 0 0;
+    /* Flota a 10px de los bordes, con las cuatro esquinas redondeadas: pegada
+       al borde del teléfono se leía como parte de la página y no como ficha. */
+    .lp-ficha { top: auto; left: 10px; right: 10px;
+      bottom: calc(10px + env(safe-area-inset-bottom)); transform: none;
+      width: auto; max-height: calc(92vh - 20px);
+      border-radius: var(--ep-radius);
       box-shadow: 0 -14px 44px rgba(0,29,40,0.38);
       animation-name: lp-ficha-subir; }
+    .lp-ficha-pie { padding-bottom: 16px; }
     @keyframes lp-ficha-subir { from { transform: translateY(100%); } to { transform: none; } }
   }
 
