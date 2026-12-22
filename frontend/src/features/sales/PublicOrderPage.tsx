@@ -10,7 +10,8 @@ import { useFuentesDeLaMarca } from './fuentesDeLaMarca'
 import { UNIT_LABELS, MARCA, CSS } from './pedidoKit'
 import {
   IconoPez, IconoBarco, IconoCuchillo, IconoMoto, IconoTienda,
-  IconoCompartir, IconoAnadir, IconoCheck, IconoCerrar, IconoCarrito, IconoBasura, Logotipo,
+  IconoCompartir, IconoAnadir, IconoCheck, IconoCerrar, IconoCarrito, IconoBasura,
+  IconoEnlaceRoto, IconoPedido, Logotipo,
 } from './pedidoIconos'
 
 /**
@@ -512,7 +513,7 @@ export function PublicOrderPage({ token }: { token: string }) {
         <style>{CSS}</style>
         <div style={{ textAlign: 'center', maxWidth: 420 }}>
           <div style={{ color: 'var(--ep-text-soft)', display: 'flex', justifyContent: 'center', marginBottom: 14 }}>
-            <IconoBarco size={44} />
+            <IconoEnlaceRoto />
           </div>
           <div style={{ fontSize: 19, fontWeight: 700 }}>Este enlace de pedido no es válido o fue desactivado</div>
           <div style={{ fontSize: 14, color: 'var(--ep-text-muted)', marginTop: 10, lineHeight: 1.6 }}>
@@ -638,7 +639,7 @@ export function PublicOrderPage({ token }: { token: string }) {
               padding: '13px 16px', cursor: 'pointer', fontFamily: 'inherit',
               fontSize: 13.5, color: 'var(--ep-deep-aqua)', textAlign: 'left',
             }}>
-            <span style={{ color: 'var(--ep-lake-sea)', display: 'flex' }}><IconoBarco size={18} /></span>
+            <span style={{ color: 'var(--ep-lake-sea)', display: 'flex' }}><IconoPedido /></span>
             <span style={{ flex: 1 }}>
               Tu pedido <b>{pedidoRecordado.numero}</b> sigue en curso
             </span>

@@ -6,6 +6,24 @@
 
 ---
 
+## [2026-12-22] refactor | Los iconos de la página de venta salen de Lucide
+
+- `pedidoIconos.tsx` deja de dibujar trazados a mano y pasa a envolver iconos de
+  **Lucide** (licencia ISC), que comparte la retícula de 24, el trazo con
+  `currentColor` y las terminaciones redondeadas que ya usaba la página.
+- Corrige defectos reales de los dibujos anteriores: el pez tenía la cola
+  encima de la cabeza y el cuchillo se leía como un rectángulo.
+- El trazo se fija con `absoluteStrokeWidth`, así que mide 1,7 px reales tanto
+  en el icono de 13 px como en el de 46. Antes el grande salía al doble de
+  grueso que el pequeño.
+- El barco hacía de tres cosas sin relación —propuesta de valor, enlace
+  inválido y pedido en curso—. Se queda solo en la primera; las otras dos
+  estrenan `IconoEnlaceRoto` e `IconoPedido`.
+- La pantalla no nombra a Lucide: `pedidoIconos.tsx` es la única tabla de
+  equivalencias entre significado y dibujo.
+- Coste: +4,6 kB en el bundle (2,6 kB comprimido); solo viajan los 13 iconos
+  usados.
+
 ## [2026-12-21] feat | La página de venta tiene carrito
 
 - `/pedido/{token}` pasa de barra de total a carrito de verdad: la barra abre un
