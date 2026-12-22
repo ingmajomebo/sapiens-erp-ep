@@ -185,7 +185,11 @@ public class StorefrontOrderService {
                 .filter(l -> l.getDeletedAt() == null)
                 .map(l -> new OrderLineResponse(
                         l.getProduct().getName(),
-                        presentationNameOf(l.getProduct().getId()),
+                        // La indicación de la ficha manda: es lo que el cliente pidió
+                        // para ESTA línea. El nombre de variante solo existe en los
+                        // productos de la tienda, y va vacío en los del enlace de pedido.
+                        l.getNotes() != null ? l.getNotes()
+                                : presentationNameOf(l.getProduct().getId()),
                         l.getQuantity(),
                         l.getUnitPrice(),
                         l.lineTotal()))

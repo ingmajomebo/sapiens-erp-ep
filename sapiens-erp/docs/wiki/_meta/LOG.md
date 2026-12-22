@@ -6,6 +6,28 @@
 
 ---
 
+## [2026-12-22] feat | La página de venta tiene ficha de producto
+
+- Tocar la foto o el nombre de un producto abre su **ficha**, al estilo de Rappi
+  y DiDi: foto grande, marca de conservación, descripción y las opciones de cómo
+  lo quiere el cliente. Los botones +/− de la tarjeta se quedan donde estaban:
+  quien solo quiere más kilos no tiene que abrir nada.
+- Las opciones no son texto libre sino dos grupos cerrados, que es como se vende
+  en el mostrador: **tamaño de la pieza** (250 g, 500 g, 1 kg o peso libre) y
+  **presentación** (en bandeja o empacado al vacío). Con un gramaje elegido el
+  contador cuenta piezas y la ficha traduce a kilos; con peso libre vuelve a
+  contar de medio kilo en medio kilo.
+- Los grupos solo salen en lo que se vende al peso (`unitOfMeasure === 'KG'`).
+  Un producto por unidad enseña la ficha sin ellos.
+- Lo elegido viaja con la línea, no con el pedido: `sales_order_lines.notes`
+  (migración **V63**). Quien pide pargo y merluza a la vez quiere el uno en
+  postas y la otra en filetes, y la nota del pedido no sabe distinguirlos.
+- La indicación se ve donde hace falta: en «Qué empacar» del panel del ERP, en
+  el resumen de confirmación y en el rastreo del cliente.
+- Los botones +/− **no borran** las opciones ya elegidas: solo hablan de cuánto.
+- Textos nuevos editables desde Ajustes › Página de venta: `opt_size_*`,
+  `opt_pack_*` y `sheet_add` / `sheet_update` / `sheet_remove`.
+
 ## [2026-12-22] refactor | Los iconos de la página de venta salen de Lucide
 
 - `pedidoIconos.tsx` deja de dibujar trazados a mano y pasa a envolver iconos de

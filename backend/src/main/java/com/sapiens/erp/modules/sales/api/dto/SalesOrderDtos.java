@@ -7,6 +7,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -27,8 +28,19 @@ public final class SalesOrderDtos {
             /** Descuento de la línea, de 0 a 100. Nulo equivale a sin descuento. */
             @DecimalMin(value = "0", message = "El descuento no puede ser negativo")
             @DecimalMax(value = "100", message = "El descuento no puede superar el 100%")
-            BigDecimal discountPct
-    ) {}
+            BigDecimal discountPct,
+            /**
+             * Cómo quiere el cliente este producto. La ficha de la página
+             * pública la compone de lo que eligió: «En postas · 500 g».
+             */
+            @Size(max = 200, message = "La indicación de la línea no puede pasar de 200 caracteres")
+            String notes
+    ) {
+        /** Línea sin indicación: la que se arma desde el panel del ERP. */
+        public LineRequest(UUID productId, BigDecimal quantity, BigDecimal discountPct) {
+            this(productId, quantity, discountPct, null);
+        }
+    }
 
     /**
      * Línea que llega de una plataforma de domicilios.
@@ -104,12 +116,13 @@ public final class SalesOrderDtos {
             BigDecimal unitPrice,
             BigDecimal discountPct,
             BigDecimal discountAmount,
-            BigDecimal lineTotal
+            BigDecimal lineTotal,
+            String notes
     ) {
         public static LineResponse from(SalesOrderLine l) {
             return new LineResponse(l.getProduct().getId(), l.getProductName(),
                     l.getQuantity(), l.getUnitPrice(),
-                    l.getDiscountPct(), l.discountAmount(), l.lineTotal());
+                    l.getDiscountPct(), l.discountAmount(), l.lineTotal(), l.getNotes());
         }
     }
 
@@ -183,7 +196,9 @@ public final class SalesOrderDtos {
     public record PublicProductResponse(UUID id, String name, String unitOfMeasure,
                                         BigDecimal salePrice, String imageUrl,
                                         /** FRESH o FROZEN; null en lo que no aplica. */
-                                        String conservation) {}
+                                        String conservation,
+                                        /** Lo que la ficha del producto cuenta de él. */
+                                        String description) {}
 
     /** {@code storefront} lleva los textos editables de la página pública. */
     public record PublicCatalogResponse(String label, List<PublicProductResponse> products,

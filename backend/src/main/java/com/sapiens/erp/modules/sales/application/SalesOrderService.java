@@ -191,9 +191,18 @@ public class SalesOrderService {
                     .orElseThrow(() -> new IllegalArgumentException(
                             "El producto no existe en el catálogo activo: " + line.productId()));
             BigDecimal discount = allowDiscount ? normalizeDiscount(line.discountPct()) : BigDecimal.ZERO;
-            order.addLine(SalesOrderLine.create(product, line.quantity(), discount));
+            SalesOrderLine nueva = SalesOrderLine.create(product, line.quantity(), discount);
+            nueva.setNotes(normalizeLineNotes(line.notes()));
+            order.addLine(nueva);
         }
         // Nota MVP: no se descuenta stock en la creación del pedido (pendiente de Gherkin)
+    }
+
+    /** Una indicación en blanco es no haber indicado nada, no una cadena vacía. */
+    private String normalizeLineNotes(String notes) {
+        if (notes == null) return null;
+        String limpia = notes.trim();
+        return limpia.isEmpty() ? null : limpia;
     }
 
     private BigDecimal normalizeDiscount(BigDecimal pct) {

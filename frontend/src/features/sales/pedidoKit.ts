@@ -99,6 +99,7 @@ export const CSS = `
     .lp-ticker-track { animation: none; }
     .lp-card, .lp-hero h1 { animation: none !important; }
     .lp-cart-fondo, .lp-cart-panel { animation: none !important; }
+    .lp-ficha { animation: none !important; }
   }
 
   .lp-section { max-width: 980px; margin: 0 auto; padding: 0 24px; }
@@ -240,4 +241,80 @@ export const CSS = `
       animation-name: lp-entrar-abajo; }
     @keyframes lp-entrar-abajo { from { transform: translateY(100%); } to { transform: none; } }
   }
+
+  /*
+   * Ficha del producto. En pantalla ancha es un modal centrado; en el teléfono
+   * sube desde abajo como el carrito, porque es el gesto que ya conoce quien
+   * pide por el móvil. Comparte el fondo oscuro de lp-cart-fondo a propósito:
+   * dos telones distintos para dos ventanas de la misma página se notan.
+   */
+  .lp-ficha { position: fixed; z-index: 71; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(460px, calc(100% - 32px)); max-height: min(88vh, 760px);
+    display: flex; flex-direction: column; overflow: hidden;
+    background: var(--ep-cream); color: var(--ep-deep-aqua);
+    border-radius: var(--ep-radius); box-shadow: 0 20px 60px rgba(0,29,40,0.42);
+    animation: lp-ficha-entrar 0.2s ease both; }
+  @keyframes lp-ficha-entrar {
+    from { opacity: 0; transform: translate(-50%, -46%) scale(0.98); }
+    to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+
+  .lp-ficha-foto { position: relative; flex-shrink: 0; height: 196px;
+    background: linear-gradient(150deg, rgba(233,216,165,0.45) 0%, rgba(146,209,187,0.35) 100%);
+    display: grid; place-items: center; color: var(--ep-text-soft); }
+  .lp-ficha-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  /* El aspa va sobre la foto, así que lleva su propio fondo para contrastar. */
+  .lp-ficha-cerrar { position: absolute; top: 11px; right: 11px; width: 32px; height: 32px;
+    display: grid; place-items: center; border: none; border-radius: 50%;
+    background: var(--ep-white); color: var(--ep-deep-aqua); cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,29,40,0.22); }
+  .lp-ficha-cerrar:focus-visible { outline: 2px solid var(--ep-pacific-sunset); outline-offset: 2px; }
+
+  .lp-ficha-cuerpo { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 16px 18px 4px; }
+  .lp-ficha-pie { flex-shrink: 0; padding: 14px 18px calc(16px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--ep-hairline); background: var(--ep-white); }
+
+  .lp-grupo { margin-top: 18px; }
+  .lp-grupo-nombre { font-size: 11px; font-weight: 700; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--ep-text-muted); margin-bottom: 9px; }
+  .lp-opciones { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  /* Una opción elegible. Es un radio de verdad por debajo: el teclado y el
+     lector de pantalla necesitan saber que de este grupo se escoge uno. */
+  .lp-opcion { position: relative; }
+  .lp-opcion input { position: absolute; opacity: 0; width: 100%; height: 100%;
+    margin: 0; cursor: pointer; }
+  .lp-opcion span { display: block; padding: 9px 14px; border-radius: var(--ep-radius-sm);
+    border: 1.5px solid var(--ep-hairline); background: var(--ep-white);
+    font-size: 13.5px; font-weight: 600; color: var(--ep-deep-aqua);
+    transition: border-color 0.12s ease, background 0.12s ease; }
+  .lp-opcion input:checked + span { border-color: var(--ep-lake-sea);
+    background: var(--ep-tint); color: var(--ep-lake-sea); }
+  .lp-opcion input:focus-visible + span { outline: 2px solid var(--ep-pacific-sunset);
+    outline-offset: 2px; }
+  .lp-opcion input:hover:not(:checked) + span { border-color: var(--ep-lake-sea); }
+
+  /* Cuánto lleva: los pasos y, al lado, en qué se traduce. */
+  .lp-ficha-cantidad { display: flex; align-items: center; gap: 12px; }
+  .lp-ficha-equivale { font-size: 12.5px; color: var(--ep-text-muted);
+    margin-top: 9px; line-height: 1.45; }
+
+  @media (max-width: 560px) {
+    .lp-ficha { top: auto; bottom: 0; left: 0; transform: none;
+      width: 100%; max-height: 92vh;
+      border-radius: var(--ep-radius) var(--ep-radius) 0 0;
+      box-shadow: 0 -14px 44px rgba(0,29,40,0.38);
+      animation-name: lp-ficha-subir; }
+    @keyframes lp-ficha-subir { from { transform: translateY(100%); } to { transform: none; } }
+  }
+
+  /* La zona de la tarjeta que abre la ficha. Es un botón, pero no debe
+     parecerlo: hereda tipografía y color y no pinta borde ni fondo. */
+  .lp-card-abrir { display: block; width: 100%; padding: 0; border: none;
+    background: none; font: inherit; color: inherit; text-align: left;
+    cursor: pointer; }
+  .lp-card-abrir:focus-visible { outline: 2px solid var(--ep-pacific-sunset);
+    outline-offset: -2px; border-radius: var(--ep-radius); }
 `

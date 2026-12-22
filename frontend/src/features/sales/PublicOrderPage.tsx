@@ -13,6 +13,10 @@ import {
   IconoCompartir, IconoAnadir, IconoCheck, IconoCerrar, IconoCarrito, IconoBasura,
   IconoEnlaceRoto, IconoPedido, Logotipo,
 } from './pedidoIconos'
+import {
+  GRAMAJES, PRESENTACIONES, SIN_OPCIONES, admiteOpciones, kilosDe, piezasDe,
+  textoDeLasOpciones, type OpcionesDelProducto,
+} from './opcionesDelProducto'
 
 /**
  * Canal público de pedidos (REQ-VEN-001) — página de venta de Encanto Pacífico.
@@ -92,15 +96,22 @@ function Prop({ icon, title, text }: { icon: ReactNode; title: string; text: str
   )
 }
 
-function ProductCard({ product, qty, onChange }: {
+function ProductCard({ product, qty, detalle, onChange, onAbrirFicha }: {
   product: PublicProductDto
   qty: number
+  /** Lo que eligió en la ficha, ya escrito. Null si no eligió nada. */
+  detalle: string | null
   onChange: (next: number) => void
+  onAbrirFicha: () => void
 }) {
   const img = productImageSrc(product.imageUrl)
   const unit = UNIT_LABELS[product.unitOfMeasure] ?? product.unitOfMeasure
   return (
     <div className={`lp-card${qty > 0 ? ' lp-in-cart' : ''}`}>
+      {/* La foto y el nombre abren la ficha; los pasos de cantidad, no: quien
+          ya sabe que quiere dos kilos no tiene por qué abrir una ventana. */}
+      <button type="button" className="lp-card-abrir" onClick={onAbrirFicha}
+        aria-label={`Ver ${product.name}`}>
       <div style={{
         height: 128, background: 'linear-gradient(150deg, rgba(233,216,165,0.45) 0%, rgba(146,209,187,0.35) 100%)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative',
@@ -123,12 +134,20 @@ function ProductCard({ product, qty, onChange }: {
           </span>
         )}
       </div>
-      <div style={{ padding: '13px 15px 15px' }}>
+      <div style={{ padding: '13px 15px 10px' }}>
         <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.25 }}>{product.name}</div>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, margin: '5px 0 13px' }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, marginTop: 5 }}>
           <span style={{ fontSize: 17, fontWeight: 700, color: 'var(--ep-lake-sea)' }}>{formatCOP(product.salePrice)}</span>
           <span style={{ fontSize: 12.5, color: 'var(--ep-text-muted)' }}>el {unit}</span>
         </div>
+        {detalle && (
+          <div style={{ fontSize: 12, color: 'var(--ep-lake-sea)', marginTop: 5, lineHeight: 1.4 }}>
+            {detalle}
+          </div>
+        )}
+      </div>
+      </button>
+      <div style={{ padding: '0 15px 15px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button className="lp-step-btn" aria-label={`Quitar ${product.name}`}
             onClick={() => onChange(Math.max(0, qty - 0.5))}>−</button>
@@ -147,7 +166,7 @@ function ProductCard({ product, qty, onChange }: {
 }
 
 /** Lo que el cliente lleva de un producto. */
-type Elegido = { product: PublicProductDto; qty: number }
+type Elegido = { product: PublicProductDto; qty: number; opciones: OpcionesDelProducto }
 
 /** Texto configurable de la página, con su respaldo. */
 type TextoDeLaPagina = (key: string, fallback: string) => string
@@ -160,9 +179,11 @@ type TextoDeLaPagina = (key: string, fallback: string) => string
  * La usan el carrito y el paso 1 del pedido, que son la misma lista mirada
  * desde dos sitios.
  */
-function LineaDelPedido({ product, qty, onChange }: {
+function LineaDelPedido({ product, qty, detalle, onChange }: {
   product: PublicProductDto
   qty: number
+  /** Lo que eligió en la ficha, ya escrito. Null si no eligió nada. */
+  detalle: string | null
   onChange: (next: number) => void
 }) {
   const unit = UNIT_LABELS[product.unitOfMeasure] ?? product.unitOfMeasure
@@ -178,6 +199,11 @@ function LineaDelPedido({ product, qty, onChange }: {
         <div style={{ fontSize: 12.5, color: 'var(--ep-text-muted)', marginTop: 2 }}>
           {formatCOP(product.salePrice)} el {unit}
         </div>
+        {detalle && (
+          <div style={{ fontSize: 12, color: 'var(--ep-lake-sea)', marginTop: 3, lineHeight: 1.4 }}>
+            {detalle}
+          </div>
+        )}
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 9 }}>
           <button type="button" className="lp-step-mini"
             aria-label={`Quitar media ${unit} de ${product.name}`}
@@ -209,6 +235,195 @@ function LineaDelPedido({ product, qty, onChange }: {
  * teléfono. Es un mismo nodo con dos presentaciones y no dos componentes,
  * porque es un solo carrito y dos listas acabarían diciendo cosas distintas.
  */
+/**
+ * La ficha de un producto. Foto grande, lo que es, y sobre todo cómo lo quiere:
+ * el género se vende porcionado y empacado a elección, y hasta ahora eso se
+ * pedía —o no— en la nota única del final.
+ *
+ * Lo elegido aquí viaja pegado a su línea del pedido, para que se lea al
+ * empacar y no haya que adivinar a cuál de los tres pescados se refería.
+ */
+function FichaDelProducto({ product, enElCarrito, sf, onGuardar, onQuitar, onCerrar }: {
+  product: PublicProductDto
+  /** Lo que ya lleva de este producto, o null si todavía no lo ha añadido. */
+  enElCarrito: { qty: number; opciones: OpcionesDelProducto } | null
+  sf: TextoDeLaPagina
+  onGuardar: (qty: number, opciones: OpcionesDelProducto) => void
+  onQuitar: () => void
+  onCerrar: () => void
+}) {
+  const cerrarRef = useRef<HTMLButtonElement>(null)
+  const porciona = admiteOpciones(product)
+  const unit = UNIT_LABELS[product.unitOfMeasure] ?? product.unitOfMeasure
+  const img = productImageSrc(product.imageUrl)
+
+  const [opciones, setOpciones] = useState<OpcionesDelProducto>(
+    enElCarrito?.opciones ?? SIN_OPCIONES)
+  const [qty, setQty] = useState(enElCarrito?.qty ?? (porciona ? 0.5 : 1))
+
+  useEffect(() => {
+    cerrarRef.current?.focus()
+    const alTeclear = (e: KeyboardEvent) => { if (e.key === 'Escape') onCerrar() }
+    document.addEventListener('keydown', alTeclear)
+    const desbordeAnterior = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', alTeclear)
+      document.body.style.overflow = desbordeAnterior
+    }
+  }, [onCerrar])
+
+  const piezas = opciones.gramosPorPieza !== null ? piezasDe(qty, opciones.gramosPorPieza) : null
+
+  /*
+   * Cambiar de gramaje conserva lo que pesa el pedido, no el número de piezas:
+   * quien lleva kilo y medio en porciones de 500 g y se pasa a 250 g quiere
+   * seis porciones, no kilo y medio convertido en tres.
+   */
+  const elegirGramaje = (gramos: number | null) => {
+    setOpciones(o => ({ ...o, gramosPorPieza: gramos }))
+    if (gramos !== null) setQty(kilosDe(piezasDe(qty, gramos), gramos))
+  }
+
+  const cambiarCantidad = (delta: number) => {
+    if (opciones.gramosPorPieza !== null) {
+      const g = opciones.gramosPorPieza
+      setQty(kilosDe(Math.max(1, piezasDe(qty, g) + delta), g))
+    } else {
+      setQty(q => Math.max(0.5, Math.round((q + delta * 0.5) * 100) / 100))
+    }
+  }
+
+  const total = product.salePrice * qty
+  const elegido = textoDeLasOpciones(opciones, sf)
+
+  return (
+    <>
+      <button type="button" className="lp-cart-fondo" aria-label={sf('sheet_close', 'Cerrar la ficha')}
+        onClick={onCerrar} tabIndex={-1} />
+
+      <aside className="lp-ficha" role="dialog" aria-modal="true" aria-label={product.name}>
+        <div className="lp-ficha-foto">
+          {img
+            ? <img src={img} alt={product.name} />
+            : <IconoPez size={58} />}
+          {product.conservation && (
+            <span style={{
+              position: 'absolute', top: 11, left: 11,
+              background: product.conservation === 'FRESH'
+                ? 'var(--ep-pacific-sunset)' : 'var(--ep-lake-sea)',
+              color: 'var(--ep-white)', fontSize: 10, fontWeight: 700,
+              letterSpacing: '0.1em', padding: '3px 8px', borderRadius: 4,
+            }}>
+              {CONSERVATION_LABELS[product.conservation].toUpperCase()}
+            </span>
+          )}
+          <button type="button" className="lp-ficha-cerrar" ref={cerrarRef}
+            onClick={onCerrar} aria-label={sf('sheet_close', 'Cerrar la ficha')}>
+            <IconoCerrar size={16} />
+          </button>
+        </div>
+
+        <div className="lp-ficha-cuerpo">
+          <h2 style={{ margin: 0, fontSize: 19, fontWeight: 700, lineHeight: 1.25 }}>{product.name}</h2>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 5, marginTop: 6 }}>
+            <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--ep-lake-sea)' }}>
+              {formatCOP(product.salePrice)}
+            </span>
+            <span style={{ fontSize: 13, color: 'var(--ep-text-muted)' }}>el {unit}</span>
+          </div>
+
+          {product.description && (
+            <p style={{
+              margin: '11px 0 0', fontSize: 13.5, lineHeight: 1.6, color: 'var(--ep-text-muted)',
+            }}>{product.description}</p>
+          )}
+
+          {porciona && (
+            <>
+              <div className="lp-grupo">
+                <div className="lp-grupo-nombre">{sf('opt_size_title', 'Tamaño de la pieza')}</div>
+                <div className="lp-opciones">
+                  {GRAMAJES.map(g => (
+                    <label key={g.gramos} className="lp-opcion">
+                      <input type="radio" name="gramaje"
+                        checked={opciones.gramosPorPieza === g.gramos}
+                        onChange={() => elegirGramaje(g.gramos)} />
+                      <span>{sf(g.clave, g.respaldo)}</span>
+                    </label>
+                  ))}
+                  <label className="lp-opcion">
+                    <input type="radio" name="gramaje"
+                      checked={opciones.gramosPorPieza === null}
+                      onChange={() => elegirGramaje(null)} />
+                    <span>{sf('opt_size_free', 'Peso libre')}</span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="lp-grupo">
+                <div className="lp-grupo-nombre">{sf('opt_pack_title', 'Presentación')}</div>
+                <div className="lp-opciones">
+                  {PRESENTACIONES.map(pr => (
+                    <label key={pr.id} className="lp-opcion">
+                      <input type="radio" name="presentacion"
+                        checked={opciones.presentacion === pr.id}
+                        onChange={() => setOpciones(o => ({ ...o, presentacion: pr.id }))} />
+                      <span>{sf(pr.clave, pr.respaldo)}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="lp-ficha-pie">
+          <div className="lp-ficha-cantidad">
+            <button type="button" className="lp-step-mini" onClick={() => cambiarCantidad(-1)}
+              aria-label={sf('sheet_less', 'Quitar')}>−</button>
+            <div style={{ minWidth: 86, textAlign: 'center', fontSize: 15, fontWeight: 700 }}>
+              {piezas !== null
+                ? `${piezas} ${piezas === 1
+                    ? sf('opt_piece_one', 'pieza')
+                    : sf('opt_piece_many', 'piezas')}`
+                : `${qty} ${unit}`}
+            </div>
+            <button type="button" className="lp-step-mini" onClick={() => cambiarCantidad(1)}
+              aria-label={sf('sheet_more', 'Añadir')}>+</button>
+          </div>
+
+          {/* En qué se traduce lo elegido. En su propio renglón: al lado de los
+              pasos se partía en dos líneas en cuanto había dos opciones. */}
+          {(piezas !== null || elegido) && (
+            <div className="lp-ficha-equivale">
+              {piezas !== null && `${qty} ${unit}`}
+              {elegido && (piezas !== null ? ' · ' : '')}
+              {elegido}
+            </div>
+          )}
+
+          <button type="button" className="lp-cta" style={{ width: '100%', marginTop: 12 }}
+            onClick={() => onGuardar(qty, opciones)}>
+            {enElCarrito ? sf('sheet_update', 'Actualizar') : sf('sheet_add', 'Añadir')} · {formatCOP(total)}
+          </button>
+
+          {enElCarrito && (
+            <button type="button" onClick={onQuitar}
+              style={{
+                width: '100%', marginTop: 9, background: 'none', border: 'none',
+                color: 'var(--ep-scarlet-red)', fontFamily: 'inherit', fontSize: 13.5,
+                fontWeight: 600, cursor: 'pointer', padding: 6,
+              }}>
+              {sf('sheet_remove', 'Sacar del pedido')}
+            </button>
+          )}
+        </div>
+      </aside>
+    </>
+  )
+}
+
 function CarritoPanel({ elegidos, total, sf, onCambiar, onCerrar, onContinuar, onVerCatalogo }: {
   elegidos: Elegido[]
   total: number
@@ -270,8 +485,9 @@ function CarritoPanel({ elegidos, total, sf, onCambiar, onCerrar, onContinuar, o
             }}>
               {sf('cart_empty', 'Aún no has elegido nada. Añade productos con los botones + del catálogo.')}
             </div>
-          ) : elegidos.map(({ product, qty }) => (
+          ) : elegidos.map(({ product, qty, opciones }) => (
             <LineaDelPedido key={product.id} product={product} qty={qty}
+              detalle={textoDeLasOpciones(opciones, sf) ?? null}
               onChange={next => onCambiar(product.id, next)} />
           ))}
         </div>
@@ -324,6 +540,8 @@ export function PublicOrderPage({ token }: { token: string }) {
    */
   const { cantidades: quantities, poner, vaciar, ajustarAlCatalogo } = useCarrito(token)
   const [carritoAbierto, setCarritoAbierto] = useState(false)
+  /** El producto cuya ficha está abierta, o null si no hay ninguna. */
+  const [fichaDe, setFichaDe] = useState<PublicProductDto | null>(null)
   const [contactName, setContactName] = useState('')
   const [contactPhone, setContactPhone] = useState('')
   const [contactEmail, setContactEmail] = useState('')
@@ -384,14 +602,19 @@ export function PublicOrderPage({ token }: { token: string }) {
       deliveryMethod,
       deliveryAddress: deliveryMethod === 'DELIVERY' ? deliveryAddress.trim() : undefined,
       lines: Object.entries(quantities)
-        .filter(([, q]) => q > 0)
-        .map(([productId, quantity]) => ({ productId, quantity })),
+        .filter(([, linea]) => linea.qty > 0)
+        .map(([productId, linea]) => ({
+          productId,
+          quantity: linea.qty,
+          notes: textoDeLasOpciones(linea.opciones, sf),
+        })),
     }),
     onSuccess: order => {
       setConfirmed(order)
       // El carrito se guarda; sin esto, el pedido ya enviado reaparecería mañana.
       vaciar()
       setCarritoAbierto(false)
+      setFichaDe(null)
       if (order.trackingToken) recordarPedido(order.trackingToken, order.orderNumber)
       window.scrollTo({ top: 0 })
     },
@@ -404,9 +627,13 @@ export function PublicOrderPage({ token }: { token: string }) {
 
   const selected = useMemo(() =>
     Object.entries(quantities)
-      .filter(([, q]) => q > 0)
-      .map(([id, q]) => ({ product: catalog?.products.find(p => p.id === id), qty: q }))
-      .filter((s): s is { product: PublicProductDto; qty: number } => !!s.product),
+      .filter(([, linea]) => linea.qty > 0)
+      .map(([id, linea]) => ({
+        product: catalog?.products.find(p => p.id === id),
+        qty: linea.qty,
+        opciones: linea.opciones,
+      }))
+      .filter((s): s is Elegido => !!s.product),
     [quantities, catalog])
 
   const total = selected.reduce((acc, s) => acc + s.product.salePrice * s.qty, 0)
@@ -543,9 +770,18 @@ export function PublicOrderPage({ token }: { token: string }) {
           <div style={{ background: 'var(--ep-white)', border: '1px solid var(--ep-hairline)', borderRadius: 4, padding: '20px 24px' }}>
             <div className="lp-eyebrow" style={{ color: 'var(--ep-lake-sea)', marginBottom: 12 }}>Resumen</div>
             {confirmed.lines.map(l => (
-              <div key={l.productId} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, padding: '6px 0' }}>
-                <span>{l.productName} <span style={{ color: 'var(--ep-text-muted)' }}>× {l.quantity}</span></span>
-                <span style={{ fontWeight: 700 }}>{formatCOP(l.lineTotal)}</span>
+              <div key={l.productId} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 14, padding: '6px 0' }}>
+                <span>
+                  {l.productName} <span style={{ color: 'var(--ep-text-muted)' }}>× {l.quantity}</span>
+                  {/* Lo que pidió, tal como quedó guardado: es aquí donde
+                      comprueba que le entendimos antes de colgar. */}
+                  {l.notes && (
+                    <span style={{ display: 'block', fontSize: 12.5, color: 'var(--ep-lake-sea)', marginTop: 2 }}>
+                      {l.notes}
+                    </span>
+                  )}
+                </span>
+                <span style={{ fontWeight: 700, flexShrink: 0 }}>{formatCOP(l.lineTotal)}</span>
               </div>
             ))}
             <div style={{
@@ -680,8 +916,12 @@ export function PublicOrderPage({ token }: { token: string }) {
 
         <div className="lp-grid">
           {productosVisibles.map(p => (
-            <ProductCard key={p.id} product={p} qty={quantities[p.id] ?? 0}
-              onChange={next => poner(p.id, next)} />
+            <ProductCard key={p.id} product={p} qty={quantities[p.id]?.qty ?? 0}
+              detalle={quantities[p.id]
+                ? textoDeLasOpciones(quantities[p.id].opciones, sf) ?? null
+                : null}
+              onChange={next => poner(p.id, next)}
+              onAbrirFicha={() => setFichaDe(p)} />
           ))}
         </div>
         {productosVisibles.length === 0 && (
@@ -748,8 +988,9 @@ export function PublicOrderPage({ token }: { token: string }) {
               </div>
             ) : (
               <>
-                {selected.map(({ product, qty }) => (
+                {selected.map(({ product, qty, opciones }) => (
                   <LineaDelPedido key={product.id} product={product} qty={qty}
+                    detalle={textoDeLasOpciones(opciones, sf) ?? null}
                     onChange={next => poner(product.id, next)} />
                 ))}
                 <div style={{
@@ -948,6 +1189,22 @@ export function PublicOrderPage({ token }: { token: string }) {
             {sf('cart_button', 'Ver el carrito →')}
           </span>
         </button>
+      )}
+
+      {fichaDe && (
+        <FichaDelProducto
+          product={fichaDe}
+          enElCarrito={quantities[fichaDe.id] ?? null}
+          sf={sf}
+          onGuardar={(qty, opciones) => {
+            poner(fichaDe.id, qty, opciones)
+            setFichaDe(null)
+          }}
+          onQuitar={() => {
+            poner(fichaDe.id, 0)
+            setFichaDe(null)
+          }}
+          onCerrar={() => setFichaDe(null)} />
       )}
 
       {carritoAbierto && (

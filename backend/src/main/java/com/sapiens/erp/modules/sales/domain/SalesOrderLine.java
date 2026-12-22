@@ -47,6 +47,13 @@ public class SalesOrderLine extends AuditableEntity {
     @Column(name = "discount_pct", nullable = false, precision = 5, scale = 2)
     private BigDecimal discountPct = BigDecimal.ZERO;
 
+    /**
+     * Cómo quiere el cliente ESTE producto: «En postas · 500 g · Al vacío».
+     * La nota del pedido vale para el conjunto; esta, para una sola línea.
+     */
+    @Column(columnDefinition = "TEXT")
+    private String notes;
+
     public static SalesOrderLine create(Product product, BigDecimal quantity) {
         return create(product, quantity, BigDecimal.ZERO);
     }

@@ -202,9 +202,18 @@ function Detalle({
         <div style={{ background: 'var(--ep-white)', border: '1px solid var(--ep-hairline)', borderRadius: 4, padding: '18px 22px' }}>
           <div className="lp-eyebrow" style={{ color: 'var(--ep-pacific-sunset)', marginBottom: 12 }}>Resumen</div>
           {pedido.lines.map((l, i) => (
-            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, padding: '5px 0' }}>
-              <span>{l.productName} <span style={{ color: 'var(--ep-text-muted)' }}>× {l.quantity}</span></span>
-              <span style={{ fontWeight: 700 }}>{formatCOP(l.lineTotal)}</span>
+            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 14, padding: '5px 0' }}>
+              <span>
+                {l.productName} <span style={{ color: 'var(--ep-text-muted)' }}>× {l.quantity}</span>
+                {/* Cómo lo pidió: llega en presentationName, que en un pedido
+                    del enlace lleva lo que eligió en la ficha. */}
+                {l.presentationName && (
+                  <span style={{ display: 'block', fontSize: 12.5, color: 'var(--ep-lake-sea)', marginTop: 2 }}>
+                    {l.presentationName}
+                  </span>
+                )}
+              </span>
+              <span style={{ fontWeight: 700, flexShrink: 0 }}>{formatCOP(l.lineTotal)}</span>
             </div>
           ))}
           {pedido.shippingCost > 0 && (

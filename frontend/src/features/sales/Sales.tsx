@@ -168,8 +168,15 @@ function OrderDetailModal({ order, onClose }: { order: SalesOrderDto; onClose: (
                     −{l.discountPct}%
                   </span>
                 )}
+                {/* Cómo lo quiere el cliente: sale de la ficha de la página de
+                    venta y es justo lo que hay que mirar al empacar. */}
+                {l.notes && (
+                  <div style={{ color: 'var(--accent)', fontSize: 12.5, marginTop: 3 }}>
+                    {l.notes}
+                  </div>
+                )}
               </span>
-              <span style={{ fontWeight: 600 }}>{formatCOP(l.lineTotal)}</span>
+              <span style={{ fontWeight: 600, flexShrink: 0, paddingLeft: 12 }}>{formatCOP(l.lineTotal)}</span>
             </div>
           ))}
           {(order.totalDiscounts > 0 || order.shippingCost > 0) && (

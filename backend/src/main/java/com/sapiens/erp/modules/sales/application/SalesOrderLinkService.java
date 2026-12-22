@@ -55,7 +55,8 @@ public class SalesOrderLinkService {
                 .filter(p -> p.getSalePrice() != null)
                 .map(p -> new PublicProductResponse(p.getId(), p.getName(),
                         p.getUnitOfMeasure().name(), p.getSalePrice(), p.getImageUrl(),
-                        p.getConservation() != null ? p.getConservation().name() : null))
+                        p.getConservation() != null ? p.getConservation().name() : null,
+                        p.getDescription()))
                 .toList();
         return new PublicCatalogResponse(link.getLabel(), products, storefrontSettingsService.getAll());
     }

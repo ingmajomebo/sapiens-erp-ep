@@ -20,6 +20,8 @@ export interface SalesOrderLineDto {
   discountAmount: number
   /** Lo que se cobra: lista menos descuento. */
   lineTotal: number
+  /** Cómo quiere el cliente ESTE producto: «Piezas de 500 g · Al vacío». */
+  notes: string | null
 }
 
 export interface SalesOrderDto {
@@ -199,7 +201,7 @@ export interface CreateSalesOrderDto {
   deliveryMethod?: DeliveryMethod
   deliveryAddress?: string
   shippingCost?: number
-  lines: { productId: string; quantity: number; discountPct?: number }[]
+  lines: { productId: string; quantity: number; discountPct?: number; notes?: string }[]
 }
 
 export interface PublicProductDto {
@@ -210,6 +212,8 @@ export interface PublicProductDto {
   imageUrl: string | null
   /** Fresco o congelado. Null en lo que no es pescado tal cual. */
   conservation: Conservation | null
+  /** Lo que la ficha del producto cuenta de él. */
+  description: string | null
 }
 
 /** Textos editables de la página pública, indexados por clave. */

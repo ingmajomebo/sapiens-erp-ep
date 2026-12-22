@@ -92,6 +92,25 @@ const GROUPS: Group[] = [
     ],
   },
   {
+    title: 'Ficha del producto',
+    description: 'La ventana que se abre al tocar un producto, donde el cliente '
+      + 'elige cómo lo quiere. Las opciones solo salen en lo que se vende al kilo.',
+    fields: [
+      { key: 'opt_size_title', label: 'Título — tamaño de la pieza' },
+      { key: 'opt_size_250', label: 'Opción — pieza pequeña' },
+      { key: 'opt_size_500', label: 'Opción — pieza mediana' },
+      { key: 'opt_size_1000', label: 'Opción — pieza grande' },
+      { key: 'opt_size_free', label: 'Opción — sin porcionar' },
+      { key: 'opt_size_prefix', label: 'Antes del gramaje en el pedido', help: 'Se lee «Piezas de 500 g» en la línea que llega al ERP' },
+      { key: 'opt_pack_title', label: 'Título — presentación' },
+      { key: 'opt_pack_tray', label: 'Opción — en bandeja' },
+      { key: 'opt_pack_vacuum', label: 'Opción — al vacío' },
+      { key: 'sheet_add', label: 'Botón de añadir', help: 'El precio se añade automáticamente al final' },
+      { key: 'sheet_update', label: 'Botón al cambiar algo ya elegido' },
+      { key: 'sheet_remove', label: 'Botón de sacar del pedido' },
+    ],
+  },
+  {
     title: 'Confirmación',
     description: 'La pantalla tras enviar el pedido.',
     fields: [
