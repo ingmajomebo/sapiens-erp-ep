@@ -259,10 +259,14 @@ export const CSS = `
     from { opacity: 0; transform: translate(-50%, -46%) scale(0.98); }
     to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 
-  .lp-ficha-foto { position: relative; flex-shrink: 0; height: 196px;
+  .lp-ficha-foto { position: relative; flex-shrink: 0; height: 196px; overflow: hidden;
     background: linear-gradient(150deg, rgba(233,216,165,0.45) 0%, rgba(146,209,187,0.35) 100%);
     display: grid; place-items: center; color: var(--ep-text-soft); }
-  .lp-ficha-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* La foto se ancla a la caja, no se centra como un item del grid: un item
+     centrado no tiene altura contra la que resolver una altura en porcentaje,
+     y la foto crecía hasta su proporción natural tapando nombre y botón. */
+  .lp-ficha-foto img { position: absolute; inset: 0;
+    width: 100%; height: 100%; object-fit: cover; display: block; }
 
   /* El aspa va sobre la foto, así que lleva su propio fondo para contrastar. */
   .lp-ficha-cerrar { position: absolute; top: 11px; right: 11px; width: 32px; height: 32px;
