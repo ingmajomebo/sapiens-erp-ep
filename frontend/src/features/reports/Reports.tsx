@@ -3,10 +3,13 @@ import { useQuery } from '@tanstack/react-query'
 import {
   reportsApi, type DailySummaryDto, type InventoryValuationDto,
   type ProductProfitabilityDto, type LowStockLineDto,
+  type ProductMarginLineDto,
 } from './api/reportsApi'
 import {
   Card, CardHeader, KpiCard, GhostBtn, tableStyle, thStyle, tdStyle,
+  StatusChip, TableToolbar, CountPill, EmptyState, SortableTh, Select,
 } from '../../shared/helpers'
+import { useSort, compareBy } from '../../shared/kit'
 import { formatCOP } from '../../shared/currency'
 import { fechaLocalISO } from '../../shared/fechas'
 
@@ -38,6 +41,7 @@ const PESTANAS = [
   { id: 'dia',   label: 'Resumen del día' },
   { id: 'valor', label: 'Valor del inventario' },
   { id: 'rent',  label: 'Rentabilidad' },
+  { id: 'marg',  label: 'Márgenes por producto' },
   { id: 'bajo',  label: 'Bajo mínimo' },
 ] as const
 type Pestana = typeof PESTANAS[number]['id']
@@ -431,6 +435,163 @@ function BajoMinimo() {
   )
 }
 
+// ── Margen configurado de cada producto ──────────────────────────────────────
+
+/**
+ * Qué deja cada producto tal como está hoy la ficha. Es distinto de
+ * «Rentabilidad»: aquel mira lo que se vendió, este mira cómo está puesto el
+ * precio. Un producto con el precio mal que todavía no se ha vendido no sale
+ * en ningún reporte de ventas, y es justo el que hay que encontrar antes.
+ */
+
+const PROBLEMA: Record<string, { chip: string; label: string; ayuda: string }> = {
+  LOSS:        { chip: 'neg',  label: 'Pierde',      ayuda: 'El precio está por debajo del costo' },
+  NO_PRICE:    { chip: 'neg',  label: 'Sin precio',  ayuda: 'No se puede cobrar: falta el precio de venta' },
+  NO_COST:     { chip: 'warn', label: 'Sin costo',   ayuda: 'Sus ventas aparecen como ganancia pura' },
+  ZERO_MARGIN: { chip: 'warn', label: 'Margen cero', ayuda: 'Se vende exactamente a lo que cuesta' },
+  LOW_MARGIN:  { chip: 'warn', label: 'Margen bajo', ayuda: 'Deja menos del 15%' },
+}
+
+const FILTROS = [
+  { value: 'problema', label: 'Solo con problema' },
+  { value: 'todos',    label: 'Todos los productos' },
+  { value: 'LOSS',     label: 'Pierden plata' },
+  { value: 'NO_COST',  label: 'Sin costo' },
+  { value: 'NO_PRICE', label: 'Sin precio' },
+  { value: 'OK',       label: 'Bien configurados' },
+]
+
+type CampoMargen = 'productName' | 'categoryName' | 'cost' | 'salePrice' | 'margin' | 'marginPct'
+
+function MargenPorProducto() {
+  const [filtro, setFiltro] = useState('problema')
+  const { sort, onSort } = useSort<CampoMargen>('marginPct')
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['reports', 'product-margins'],
+    queryFn: reportsApi.productMargins,
+  })
+
+  const todas: ProductMarginLineDto[] = data?.lines ?? []
+  const visibles = todas
+    .filter(l =>
+      filtro === 'todos' ? true
+      : filtro === 'problema' ? l.issue !== 'OK'
+      : l.issue === filtro)
+    // El orden del servidor ya pone lo grave arriba; solo se reordena al pedirlo.
+    .slice()
+    .sort((a, b) => compareBy(a[sort.field], b[sort.field], sort.dir))
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, flex: 1 }}>
+      <div style={{
+        display: 'grid', gap: 12,
+        gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+      }}>
+        <KpiCard label="Productos en el catálogo" value={String(data?.productCount ?? 0)} />
+        <KpiCard
+          label="Mal configurados"
+          value={String(data?.issueCount ?? 0)}
+          color={(data?.issueCount ?? 0) > 0 ? 'var(--warn)' : 'var(--pos)'}
+          sub={(data?.issueCount ?? 0) > 0 ? 'revisar antes de vender' : 'todo en orden'}
+        />
+        <KpiCard
+          label="Margen mediano"
+          value={`${data?.medianMarginPct ?? 0}%`}
+          sub="de los que tienen costo y precio"
+        />
+      </div>
+
+      <Card style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+        <CardHeader
+          title="Costo contra precio"
+          subtitle="El costo es el promedio ponderado de lo realmente pagado."
+        />
+        <TableToolbar right={<CountPill>{visibles.length}</CountPill>}>
+          <Select value={filtro} onChange={setFiltro} options={FILTROS} style={{ minWidth: 210 }} />
+        </TableToolbar>
+
+        {isLoading && <div style={vacio}>Calculando…</div>}
+        {!isLoading && visibles.length === 0 && (
+          <EmptyState
+            title={filtro === 'problema' ? 'Ningún producto mal configurado' : 'Ningún producto coincide'}
+            hint={filtro === 'problema'
+              ? 'Todos tienen costo, precio y un margen por encima del 15%.'
+              : 'Prueba con otro filtro.'}
+          />
+        )}
+        {!isLoading && visibles.length > 0 && (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="erp-table" style={tableStyle}>
+              <thead>
+                <tr>
+                  <SortableTh field="productName" label="Producto" sort={sort} onSort={onSort} />
+                  <SortableTh field="categoryName" label="Categoría" sort={sort} onSort={onSort} />
+                  <SortableTh field="cost" label="Costo" sort={sort} onSort={onSort} align="right" />
+                  <SortableTh field="salePrice" label="Precio" sort={sort} onSort={onSort} align="right" />
+                  <SortableTh field="margin" label="Deja" sort={sort} onSort={onSort} align="right" />
+                  <SortableTh field="marginPct" label="%" sort={sort} onSort={onSort} align="right" />
+                  <th style={thStyle}>Qué pasa</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibles.map(l => {
+                  const p = PROBLEMA[l.issue]
+                  return (
+                    <tr key={l.productId}>
+                      <td style={tdStyle}>
+                        {l.productName}
+                        {l.status !== 'ACTIVE' && (
+                          <span style={{ marginLeft: 8, fontSize: 11.5, color: 'var(--muted)' }}>
+                            borrador
+                          </span>
+                        )}
+                      </td>
+                      <td style={{ ...tdStyle, color: 'var(--text-2)' }}>{l.categoryName}</td>
+                      <td className="num" style={{ ...tdStyle, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                        {l.cost == null ? <span style={{ color: 'var(--muted)' }}>—</span> : formatCOP(l.cost)}
+                        {l.costFromCatalog && (
+                          <span
+                            title="Sale de la ficha: el producto todavía no tiene compras"
+                            style={{ marginLeft: 6, fontSize: 11, color: 'var(--muted)' }}
+                          >ficha</span>
+                        )}
+                      </td>
+                      <td className="num" style={{ ...tdStyle, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                        {l.salePrice == null || l.salePrice === 0
+                          ? <span style={{ color: 'var(--muted)' }}>—</span>
+                          : formatCOP(l.salePrice)}
+                      </td>
+                      <td className="num" style={{
+                        ...tdStyle, textAlign: 'right', fontWeight: 600,
+                        fontVariantNumeric: 'tabular-nums',
+                        color: l.margin == null ? 'var(--muted)' : colorDeResultado(l.margin),
+                      }}>
+                        {l.margin == null ? '—' : formatCOP(l.margin)}
+                      </td>
+                      <td className="num" style={{
+                        ...tdStyle, textAlign: 'right', fontVariantNumeric: 'tabular-nums',
+                        color: l.marginPct == null ? 'var(--muted)' : colorDeResultado(l.marginPct),
+                      }}>
+                        {l.marginPct == null ? '—' : `${l.marginPct}%`}
+                      </td>
+                      <td style={tdStyle}>
+                        {p
+                          ? <span title={p.ayuda}><StatusChip status={p.chip} label={p.label} /></span>
+                          : <span style={{ color: 'var(--muted)', fontSize: 12.5 }}>—</span>}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+    </div>
+  )
+}
+
 // ── Pantalla ─────────────────────────────────────────────────────────────────
 
 export default function Reports() {
@@ -458,6 +619,7 @@ export default function Reports() {
       {pestana === 'dia'   && <ResumenDelDia />}
       {pestana === 'valor' && <ValorDelInventario />}
       {pestana === 'rent'  && <Rentabilidad />}
+      {pestana === 'marg'  && <MargenPorProducto />}
       {pestana === 'bajo'  && <BajoMinimo />}
     </div>
   )

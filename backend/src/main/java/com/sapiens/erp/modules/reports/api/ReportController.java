@@ -47,6 +47,13 @@ public class ReportController {
         return reportService.productProfitability(desde, hasta);
     }
 
+    /** Qué margen deja cada producto tal como está configurado, se venda o no. */
+    @GetMapping("/product-margins")
+    @PreAuthorize("hasAuthority('REPORTS_VIEW')")
+    public ProductMargins productMargins() {
+        return reportService.productMargins();
+    }
+
     /** Lo que está por debajo del mínimo y cuánto falta para reponerlo. */
     @GetMapping("/low-stock")
     @PreAuthorize("hasAuthority('INVENTORY_VIEW')")

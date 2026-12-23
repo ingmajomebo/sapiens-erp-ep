@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -302,6 +303,99 @@ public class ReportService {
         }
         BigDecimal tMargen = tIngreso.subtract(tCosto);
         return new ProductProfitability(from, to, tIngreso, tCosto, tMargen, pct(tMargen, tIngreso), lines);
+    }
+
+    // ── Margen configurado de cada producto ───────────────────────────────────
+
+    /** Por debajo de esto el producto deja tan poco que conviene revisarlo. */
+    private static final BigDecimal LOW_MARGIN_THRESHOLD = new BigDecimal("15");
+
+    /**
+     * Qué margen deja cada producto tal como está configurado hoy.
+     *
+     * <p>No mira ventas a propósito. Un producto con el precio mal puesto que
+     * nunca se ha vendido no sale en ningún reporte de rentabilidad, y es
+     * precisamente el que hay que encontrar antes de que se venda.
+     *
+     * <p>El costo es el promedio ponderado de lo realmente pagado. Cuando el
+     * producto todavía no tiene compras no hay promedio, y entonces se usa el
+     * de la ficha avisando que viene de ahí: decir «sin costo» cuando la ficha
+     * sí lo trae escondería el dato, y usarlo callando lo haría pasar por real.
+     */
+    @Transactional(readOnly = true)
+    public ProductMargins productMargins() {
+        List<ProductMarginLine> lines = new ArrayList<>();
+        List<BigDecimal> calculables = new ArrayList<>();
+        int conProblema = 0;
+
+        for (Object[] r : rows("""
+                SELECT p.id, p.name, p.sku, p.unit_of_measure,
+                       COALESCE(c.name, 'Sin categoría'), p.status,
+                       p.average_cost, p.purchase_cost, p.sale_price
+                FROM products p
+                  LEFT JOIN categories c ON c.id = p.category_id
+                WHERE p.deleted_at IS NULL
+                """)) {
+            BigDecimal promedio = r[6] != null ? new BigDecimal(r[6].toString()) : null;
+            BigDecimal ficha    = r[7] != null ? new BigDecimal(r[7].toString()) : null;
+            BigDecimal precio   = r[8] != null ? new BigDecimal(r[8].toString()) : null;
+
+            boolean sinCompras = promedio == null || promedio.signum() == 0;
+            BigDecimal costo = sinCompras ? ficha : promedio;
+            if (costo != null && costo.signum() == 0) costo = null;
+
+            BigDecimal margen = null, margenPct = null;
+            if (precio != null && precio.signum() > 0 && costo != null) {
+                margen = precio.subtract(costo);
+                margenPct = pct(margen, precio);
+                calculables.add(margenPct);
+            }
+
+            String issue;
+            if (precio == null || precio.signum() <= 0)                 issue = "NO_PRICE";
+            else if (costo == null)                                     issue = "NO_COST";
+            else if (precio.compareTo(costo) < 0)                       issue = "LOSS";
+            else if (precio.compareTo(costo) == 0)                      issue = "ZERO_MARGIN";
+            else if (margenPct.compareTo(LOW_MARGIN_THRESHOLD) < 0)     issue = "LOW_MARGIN";
+            else                                                        issue = "OK";
+            if (!"OK".equals(issue)) conProblema++;
+
+            lines.add(new ProductMarginLine(
+                    (UUID) r[0], (String) r[1], (String) r[2], (String) r[3],
+                    (String) r[4], String.valueOf(r[5]),
+                    costo, costo != null && sinCompras,
+                    precio, margen, margenPct, issue));
+        }
+
+        lines.sort(Comparator
+                .comparingInt((ProductMarginLine l) -> severity(l.issue()))
+                .thenComparing(l -> l.marginPct() != null ? l.marginPct() : BigDecimal.ZERO)
+                .thenComparing(ProductMarginLine::productName, String.CASE_INSENSITIVE_ORDER));
+
+        return new ProductMargins(lines.size(), conProblema, median(calculables), lines);
+    }
+
+    /** Lo que más duele primero: perder plata, luego no poder cobrar, luego no saber. */
+    private static int severity(String issue) {
+        return switch (issue) {
+            case "LOSS"        -> 0;
+            case "NO_PRICE"    -> 1;
+            case "NO_COST"     -> 2;
+            case "ZERO_MARGIN" -> 3;
+            case "LOW_MARGIN"  -> 4;
+            default            -> 5;
+        };
+    }
+
+    private static BigDecimal median(List<BigDecimal> valores) {
+        if (valores.isEmpty()) return BigDecimal.ZERO;
+        List<BigDecimal> orden = new ArrayList<>(valores);
+        orden.sort(Comparator.naturalOrder());
+        int n = orden.size(), mitad = n / 2;
+        return n % 2 == 1
+                ? orden.get(mitad)
+                : orden.get(mitad - 1).add(orden.get(mitad))
+                       .divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP);
     }
 
     // ── Productos bajo el mínimo ──────────────────────────────────────────────

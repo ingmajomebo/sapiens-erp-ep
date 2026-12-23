@@ -21,7 +21,13 @@ Provee reportes y análisis transversales del negocio. Es un módulo de **solo l
 | Compras por período | Historial de compras a proveedores | Procurement |
 | Cierre de caja diario | Resumen del día: ventas, gastos, neto | Finance, Sales |
 | Alertas activas | Stock bajo y vencimientos próximos | Inventory |
-| Rentabilidad por producto | Margen (precio venta − costo compra) | Sales, Inventory |
+| Rentabilidad por producto | Margen de lo que **se vendió** en un rango | Sales, Inventory |
+| Márgenes por producto | Margen **configurado** de todo el catálogo, se venda o no | Catalog, Inventory |
+
+Las dos últimas se parecen pero responden preguntas distintas, y conviene no
+confundirlas: *Rentabilidad* mide lo que ya pasó por caja, y solo incluye lo
+vendido; *Márgenes* mide cómo está puesta la ficha, e incluye los productos que
+nunca se han vendido — que es donde se esconden los errores de configuración.
 
 ## Principios
 

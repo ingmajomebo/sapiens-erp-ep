@@ -85,6 +85,38 @@ public final class ReportDtos {
             List<ProfitabilityLine> lines
     ) {}
 
+    /**
+     * Un producto con su margen configurado: lo que cuesta contra lo que se
+     * cobra. No mira ventas — responde «¿está bien puesto el precio?», no
+     * «¿cuánto vendí?». Por eso incluye los productos que nunca se han vendido,
+     * que son justo donde se esconden los errores de configuración.
+     */
+    public record ProductMarginLine(
+            UUID productId,
+            String productName,
+            String sku,
+            String unitOfMeasure,
+            String categoryName,
+            String status,
+            /** Promedio ponderado de lo realmente pagado; nulo si nunca entró mercancía. */
+            BigDecimal cost,
+            /** Cierto cuando el costo sale de la ficha porque el producto aún no tiene compras. */
+            boolean costFromCatalog,
+            BigDecimal salePrice,
+            BigDecimal margin,
+            BigDecimal marginPct,
+            /** LOSS, NO_PRICE, NO_COST, ZERO_MARGIN, LOW_MARGIN u OK. */
+            String issue
+    ) {}
+
+    public record ProductMargins(
+            int productCount,
+            int issueCount,
+            /** Mediana de los que sí tienen margen calculable, para situar el resto. */
+            BigDecimal medianMarginPct,
+            List<ProductMarginLine> lines
+    ) {}
+
     /** Producto por debajo de su mínimo, con cuánto falta para reponerlo. */
     public record LowStockLine(
             UUID productId,

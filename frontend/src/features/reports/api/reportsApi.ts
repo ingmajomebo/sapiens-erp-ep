@@ -66,6 +66,30 @@ export interface ProductProfitabilityDto {
   lines: ProfitabilityLineDto[]
 }
 
+/** Cómo está configurado un producto: lo que cuesta contra lo que se cobra. */
+export interface ProductMarginLineDto {
+  productId: string
+  productName: string
+  sku: string | null
+  unitOfMeasure: string
+  categoryName: string
+  status: string
+  cost: number | null
+  /** El costo viene de la ficha porque el producto aún no tiene compras. */
+  costFromCatalog: boolean
+  salePrice: number | null
+  margin: number | null
+  marginPct: number | null
+  issue: 'LOSS' | 'NO_PRICE' | 'NO_COST' | 'ZERO_MARGIN' | 'LOW_MARGIN' | 'OK'
+}
+
+export interface ProductMarginsDto {
+  productCount: number
+  issueCount: number
+  medianMarginPct: number
+  lines: ProductMarginLineDto[]
+}
+
 export interface LowStockLineDto {
   productId: string
   productName: string
@@ -87,6 +111,9 @@ export const reportsApi = {
 
   productProfitability: async (from?: string, to?: string) =>
     (await client.get<ProductProfitabilityDto>('/reports/product-profitability', { params: { from, to } })).data,
+
+  productMargins: async () =>
+    (await client.get<ProductMarginsDto>('/reports/product-margins')).data,
 
   lowStock: async () =>
     (await client.get<LowStockLineDto[]>('/reports/low-stock')).data,

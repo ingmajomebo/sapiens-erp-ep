@@ -6,6 +6,28 @@
 
 ---
 
+## [2026-12-23] feat | Reportes tiene «Márgenes por producto»
+
+- Pestaña nueva en Reportes que lista **todos** los productos del catálogo con
+  su costo, su precio y el margen que dejan, y marca con un chip los que están
+  mal configurados: `Pierde`, `Sin precio`, `Sin costo`, `Margen cero` y
+  `Margen bajo` (por debajo del 15%).
+- Es distinta de «Rentabilidad», y a propósito. Aquella mide **lo que se
+  vendió**; esta mide **cómo está puesta la ficha**. Un producto con el precio
+  mal que todavía no se ha vendido no aparece en ningún reporte de ventas, y es
+  justo el que hay que encontrar antes de que se venda.
+- El costo es el **promedio ponderado de lo realmente pagado**
+  (`products.average_cost`), no el de la ficha. Cuando el producto aún no tiene
+  compras no hay promedio y se usa el de la ficha, avisándolo con la marca
+  «ficha» junto a la cifra: decir «sin costo» cuando la ficha sí lo trae
+  escondería el dato, y usarlo callando lo haría pasar por real.
+- El orden por defecto pone lo que más duele arriba: primero lo que pierde
+  plata, después lo que no se puede cobrar, después lo que no se sabe cuánto
+  cuesta. Las columnas se reordenan al hacer clic.
+- Endpoint `GET /api/v1/reports/product-margins`, permiso `REPORTS_VIEW`.
+- Al estrenarlo, 15 de 45 productos salieron mal configurados: 4 que pierden
+  plata (el Agua de Coco a −275%), 9 sin costo y 2 sin precio o a margen cero.
+
 ## [2026-12-22] feat | La página de venta tiene ficha de producto
 
 - Tocar la foto o el nombre de un producto abre su **ficha**, al estilo de Rappi
