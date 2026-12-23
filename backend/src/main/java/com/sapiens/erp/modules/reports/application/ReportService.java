@@ -331,7 +331,8 @@ public class ReportService {
         for (Object[] r : rows("""
                 SELECT p.id, p.name, p.sku, p.unit_of_measure,
                        COALESCE(c.name, 'Sin categoría'), p.status,
-                       p.average_cost, p.purchase_cost, p.sale_price
+                       p.average_cost, p.purchase_cost, p.sale_price,
+                       p.purchase_cost_last
                 FROM products p
                   LEFT JOIN categories c ON c.id = p.category_id
                 WHERE p.deleted_at IS NULL
@@ -340,8 +341,12 @@ public class ReportService {
             BigDecimal ficha    = r[7] != null ? new BigDecimal(r[7].toString()) : null;
             BigDecimal precio   = r[8] != null ? new BigDecimal(r[8].toString()) : null;
 
-            boolean sinCompras = promedio == null || promedio.signum() == 0;
-            BigDecimal costo = sinCompras ? ficha : promedio;
+            // Nunca entró mercancía con costo: entonces el promedio, si lo
+            // hay, es el que alguien escribió en la ficha, no uno calculado.
+            // Mirar el promedio no sirve para distinguirlo, porque escribir
+            // el costo a mano también lo fija.
+            boolean sinCompras = r[9] == null;
+            BigDecimal costo = promedio != null && promedio.signum() != 0 ? promedio : ficha;
             if (costo != null && costo.signum() == 0) costo = null;
 
             BigDecimal margen = null, margenPct = null;

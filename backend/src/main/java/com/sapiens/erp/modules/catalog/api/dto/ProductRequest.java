@@ -34,5 +34,19 @@ public record ProductRequest(
         /** Puede obtenerse de una transformación (entra al inventario). */
         Boolean transformationOutputEnabled,
         /** Fresco o congelado. Null en lo que no aplica. */
-        Conservation conservation
-) {}
+        Conservation conservation,
+        /** Precio de oferta en la página de pedidos. Null quita la oferta. */
+        @DecimalMin(value = "0", inclusive = false) BigDecimal offerPrice
+) {
+    /** La forma anterior, sin oferta: la usan la importación y las pruebas. */
+    public ProductRequest(String name, UUID categoryId, UUID subcategoryId, UnitOfMeasure unitOfMeasure,
+                          BigDecimal minimumStock, String description, String sku, String barcode,
+                          ProductType productType, BigDecimal purchaseCost, BigDecimal salePrice,
+                          Boolean inventoryTrackingEnabled, String defaultWarehouse, UUID warehouseId,
+                          ProductStatus status, String imageUrl, Boolean transformationInputEnabled,
+                          Boolean transformationOutputEnabled, Conservation conservation) {
+        this(name, categoryId, subcategoryId, unitOfMeasure, minimumStock, description, sku, barcode,
+                productType, purchaseCost, salePrice, inventoryTrackingEnabled, defaultWarehouse, warehouseId,
+                status, imageUrl, transformationInputEnabled, transformationOutputEnabled, conservation, null);
+    }
+}

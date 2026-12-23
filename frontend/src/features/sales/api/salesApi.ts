@@ -208,12 +208,25 @@ export interface PublicProductDto {
   id: string
   name: string
   unitOfMeasure: string
+  /**
+   * Lo que se cobra: el precio de oferta si lo hay, si no el de lista. Lo
+   * calcula `publicOrderApi.catalog` para que el carrito y el total sumen lo
+   * mismo que cobra el servidor, sin que cada cuenta tenga que acordarse.
+   */
   salePrice: number
+  /** Precio de lista. Mayor que salePrice solo cuando está en oferta. */
+  listPrice: number
+  /** Precio de oferta tal cual lo manda el servidor; null si no está en oferta. */
+  offerPrice: number | null
   imageUrl: string | null
   /** Fresco o congelado. Null en lo que no es pescado tal cual. */
   conservation: Conservation | null
   /** Lo que la ficha del producto cuenta de él. */
   description: string | null
+  categoryId: string | null
+  categoryName: string | null
+  /** Todas las fotos en orden de galería; la primera es la de la tarjeta. */
+  images: string[]
 }
 
 /** Textos editables de la página pública, indexados por clave. */
@@ -389,7 +402,13 @@ export const storefrontApi = {
 export const publicOrderApi = {
   catalog: async (token: string): Promise<PublicCatalogDto> => {
     const { data } = await client.get(`/public/orders/${token}`)
-    return data
+    const products = (data.products ?? []).map((p: PublicProductDto) => ({
+      ...p,
+      listPrice: p.salePrice,
+      salePrice: p.offerPrice ?? p.salePrice,
+      images: p.images?.length ? p.images : (p.imageUrl ? [p.imageUrl] : []),
+    }))
+    return { ...data, products }
   },
 
   create: async (token: string, req: Omit<CreateSalesOrderDto, 'customerId'>): Promise<SalesOrderDto> => {

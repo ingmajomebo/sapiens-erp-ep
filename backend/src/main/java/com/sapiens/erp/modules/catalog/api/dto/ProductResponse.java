@@ -41,6 +41,8 @@ public record ProductResponse(
         boolean transformationOutputEnabled,
         /** Fresco o congelado. Null en lo que no aplica. */
         Conservation conservation,
+        /** Precio de oferta. Null si no está en oferta. */
+        BigDecimal offerPrice,
         Instant createdAt,
         Instant updatedAt
 ) {
@@ -73,6 +75,7 @@ public record ProductResponse(
                 p.isTransformationInputEnabled(),
                 p.isTransformationOutputEnabled(),
                 p.getConservation(),
+                p.getOfferPrice(),
                 p.getCreatedAt(),
                 p.getUpdatedAt()
         );

@@ -5,17 +5,20 @@ import com.sapiens.erp.modules.catalog.api.dto.ProductResponse;
 import com.sapiens.erp.modules.catalog.domain.*;
 import com.sapiens.erp.modules.catalog.domain.exception.ProductNotFoundException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ProductService {
 
     private final ProductRepository productRepository;
@@ -130,7 +133,18 @@ public class ProductService {
         if (request.sku() != null) product.setSku(request.sku().isBlank() ? null : request.sku().trim());
         if (request.barcode() != null) product.setBarcode(request.barcode().isBlank() ? null : request.barcode().trim());
         if (request.productType() != null) product.setProductType(request.productType());
-        if (request.purchaseCost() != null) product.setPurchaseCost(request.purchaseCost());
+        // Escribir un costo distinto al que hay reinicia el promedio en ese
+        // valor: es la forma de corregir una compra que entró con el costo
+        // equivocado. Si el valor no cambia no se toca nada, o guardar la
+        // ficha para cambiar el nombre borraría el promedio de las compras.
+        if (request.purchaseCost() != null) {
+            BigDecimal actual = product.getPurchaseCost();
+            if (actual == null || actual.compareTo(request.purchaseCost()) != 0) {
+                BigDecimal promedioAnterior = product.overrideCost(request.purchaseCost());
+                log.info("Costo de «{}» fijado a mano en {}: el promedio pasa de {} a ese valor",
+                        product.getName(), request.purchaseCost(), promedioAnterior);
+            }
+        }
         if (request.salePrice() != null) product.setSalePrice(request.salePrice());
         if (request.inventoryTrackingEnabled() != null) product.setInventoryTrackingEnabled(request.inventoryTrackingEnabled());
         if (request.transformationInputEnabled() != null) product.setTransformationInputEnabled(request.transformationInputEnabled());
@@ -140,6 +154,9 @@ public class ProductService {
         // del ERP envía el objeto completo, así que no hay riesgo de borrarla
         // sin querer en una actualización parcial.
         product.setConservation(request.conservation());
+        // Igual que la conservación: null es quitar la oferta, y la ficha del
+        // ERP siempre envía el valor que tiene.
+        product.setOfferPrice(validOfferPrice(request.offerPrice(), product.getSalePrice()));
         if (request.warehouseId() != null) {
             warehouseRepository.findByIdAndDeletedAtIsNull(request.warehouseId()).ifPresent(w -> {
                 product.setWarehouse(w);
@@ -159,6 +176,18 @@ public class ProductService {
             product.setStatus(request.status());
             product.setActive(request.status() == ProductStatus.ACTIVE);
         }
+    }
+
+    /** Una oferta que no rebaja el precio de venta no es una oferta. */
+    private BigDecimal validOfferPrice(BigDecimal offerPrice, BigDecimal salePrice) {
+        if (offerPrice == null) return null;
+        if (offerPrice.signum() <= 0) {
+            throw new IllegalArgumentException("El precio de oferta debe ser mayor que cero");
+        }
+        if (salePrice == null || offerPrice.compareTo(salePrice) >= 0) {
+            throw new IllegalArgumentException("El precio de oferta debe ser menor que el precio de venta");
+        }
+        return offerPrice;
     }
 
     /**

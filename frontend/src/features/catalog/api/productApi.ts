@@ -51,6 +51,8 @@ export interface ProductDto {
   transformationOutputEnabled: boolean
   /** Fresco o congelado. Null en lo que no es pescado tal cual. */
   conservation: Conservation | null
+  /** Precio de oferta en la página de pedidos. Null si no está en oferta. */
+  offerPrice: number | null
   defaultWarehouse: string | null
   warehouseId: string | null
   warehouseName: string | null
@@ -92,6 +94,8 @@ export interface CreateProductDto {
   transformationInputEnabled?: boolean
   transformationOutputEnabled?: boolean
   conservation?: Conservation | null
+  /** Null quita la oferta. Debe ser menor que salePrice o el backend responde 400. */
+  offerPrice?: number | null
   status?: ProductStatus
   imageUrl?: string | null
 }

@@ -589,6 +589,11 @@ function ProductDetailPage({ product, currentStock, stockStatus, warehouseStocks
   const cost = purchaseCost === '' ? null : Number(purchaseCost)
   const invalidCost = cost === null ? product.purchaseCost != null : !Number.isFinite(cost) || cost < 0
   const [salePrice, setSalePrice] = useState(product.salePrice != null ? String(product.salePrice) : '')
+  // '' es «sin oferta». Se valida contra el precio de venta antes de guardar.
+  const [offerPrice, setOfferPrice] = useState(product.offerPrice != null ? String(product.offerPrice) : '')
+  const offer = offerPrice === '' ? null : Number(offerPrice)
+  const salePriceNum = salePrice !== '' ? parseFloat(salePrice) : 0
+  const invalidOffer = offer !== null && (!Number.isFinite(offer) || offer <= 0 || offer >= salePriceNum)
   const [minimumStock, setMinimumStock] = useState(product.minimumStock != null ? String(product.minimumStock) : '0')
   const [inventoryTracking, setInventoryTracking] = useState(product.inventoryTrackingEnabled)
   const [transfInput, setTransfInput] = useState(product.transformationInputEnabled)
@@ -633,6 +638,12 @@ function ProductDetailPage({ product, currentStock, stockStatus, warehouseStocks
     const newPrice = salePrice !== '' ? parseFloat(salePrice) : 0
     if (Math.abs(newPrice - origPrice) > 0.001)
       list.push({ field: 'Precio de venta', from: formatCOP(origPrice), to: formatCOP(newPrice) })
+    if (offer !== (product.offerPrice ?? null) && !invalidOffer)
+      list.push({
+        field: 'Precio de oferta',
+        from: product.offerPrice != null ? formatCOP(product.offerPrice) : 'Sin oferta',
+        to: offer != null ? formatCOP(offer) : 'Sin oferta',
+      })
     const origMin = product.minimumStock ?? 0
     const newMin = minimumStock !== '' ? parseFloat(minimumStock) : 0
     if (Math.abs(newMin - origMin) > 0.001)
@@ -663,7 +674,7 @@ function ProductDetailPage({ product, currentStock, stockStatus, warehouseStocks
       list.push({ field: 'Almacén', from: fromName, to: toName })
     }
     return list
-  }, [name, description, categoryId, subcategoryId, sku, barcode, productType, status, cost, invalidCost, salePrice, minimumStock, inventoryTracking, transfInput, transfOutput, conservation, unitOfMeasure, warehouseId, product, categories, subcategories, warehouseList])
+  }, [name, description, categoryId, subcategoryId, sku, barcode, productType, status, cost, invalidCost, salePrice, offer, invalidOffer, minimumStock, inventoryTracking, transfInput, transfOutput, conservation, unitOfMeasure, warehouseId, product, categories, subcategories, warehouseList])
 
   const isDirty = changes.length > 0
 
@@ -714,6 +725,7 @@ function ProductDetailPage({ product, currentStock, stockStatus, warehouseStocks
 
   function handleSaveClick() {
     if (invalidCost) { setFormError('Ingresa un costo de compra mayor o igual a cero'); setTab('edit'); return }
+    if (invalidOffer) { setFormError('El precio de oferta debe ser mayor que cero y menor que el precio de venta'); setTab('edit'); return }
     if (!name.trim()) { setFormError('El nombre es requerido'); setTab('edit'); return }
     if (!categoryId) { setFormError('La categoría es requerida'); setTab('edit'); return }
     setFormError(null)
@@ -749,6 +761,7 @@ function ProductDetailPage({ product, currentStock, stockStatus, warehouseStocks
       transformationInputEnabled: transfInput,
       transformationOutputEnabled: transfOutput,
       conservation: conservation || null,
+      offerPrice: offer,
       status,
       imageUrl: product.imageUrl,
     })
@@ -933,6 +946,7 @@ function ProductDetailPage({ product, currentStock, stockStatus, warehouseStocks
               ['Costo promedio', product.averageCost != null ? formatCOP(product.averageCost) : '—'],
               ['Último costo', product.purchaseCostLast != null ? formatCOP(product.purchaseCostLast) : '—'],
               ['Precio de venta', product.salePrice != null ? formatCOP(product.salePrice) : '—'],
+              ['Precio de oferta', product.offerPrice != null ? formatCOP(product.offerPrice) : 'Sin oferta'],
             ].map(([label, value]) => (
               <div key={label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5 }}>
                 <span style={{ color: 'var(--muted)' }}>{label}</span>
@@ -1092,6 +1106,17 @@ function ProductDetailPage({ product, currentStock, stockStatus, warehouseStocks
                   <div style={{ display: 'flex', flexDirection: 'column' }}>
                     <label style={labelStyle}>Precio de venta ($)</label>
                     <input style={inputStyle} type="number" min="0" step="any" value={salePrice} onChange={(e) => setSalePrice(e.target.value)} placeholder="0" />
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column' }}>
+                    <label style={labelStyle}>Precio de oferta ($)</label>
+                    <input style={{ ...inputStyle, ...(invalidOffer ? { borderColor: 'var(--neg)' } : {}) }}
+                      aria-label="Precio de oferta" type="number" min="0" step="any"
+                      value={offerPrice} onChange={(e) => setOfferPrice(e.target.value)} placeholder="Sin oferta" />
+                    <small style={{ color: invalidOffer ? 'var(--neg)' : 'var(--muted)' }}>
+                      {invalidOffer
+                        ? 'Debe ser menor que el precio de venta.'
+                        : 'Sale en «Ofertas» de la página de pedidos y se cobra a este precio. Vacío = sin oferta.'}
+                    </small>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column' }}>
                     <label style={labelStyle}>Stock mínimo</label>

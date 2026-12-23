@@ -67,6 +67,13 @@ public class Product extends AuditableEntity {
     @Column(name = "sale_price", precision = 14, scale = 4)
     private BigDecimal salePrice;
 
+    /**
+     * Precio de oferta en la página de pedidos. Null es «no está en oferta».
+     * Siempre menor que {@link #salePrice}: lo garantiza ProductService.
+     */
+    @Column(name = "offer_price", precision = 14, scale = 4)
+    private BigDecimal offerPrice;
+
     @Column(name = "inventory_tracking_enabled", nullable = false)
     private boolean inventoryTrackingEnabled = true;
 
@@ -125,6 +132,16 @@ public class Product extends AuditableEntity {
     @Column(name = "transformation_output_enabled", nullable = false)
     private boolean transformationOutputEnabled = false;
 
+    /**
+     * El precio de oferta solo si de verdad rebaja el de venta. Si alguien bajó
+     * el precio de venta por debajo de la oferta después, la oferta ya no
+     * rebaja nada y no se muestra ni se cobra.
+     */
+    public BigDecimal activeOfferPrice() {
+        if (offerPrice == null || salePrice == null) return null;
+        return offerPrice.compareTo(salePrice) < 0 ? offerPrice : null;
+    }
+
     public static Product create(String name, Category category, UnitOfMeasure unitOfMeasure,
                                   BigDecimal minimumStock, String description) {
         Product p = new Product();
@@ -161,6 +178,30 @@ public class Product extends AuditableEntity {
         this.purchaseCostLast = entryCost;
 
         return previousAvg;
+    }
+
+    /**
+     * El costo que una persona escribe en la ficha manda sobre el promedio.
+     *
+     * <p>El promedio sale de las compras, y mientras estén bien registradas es
+     * el dato bueno: dice lo que de verdad costó la mercancía que hay en la
+     * nevera, no lo que alguien recuerda. Pero cuando una compra entró con el
+     * costo equivocado no hay forma de arreglarla desde la ficha, y el margen
+     * sigue mintiendo hasta que entre bastante mercancía nueva como para
+     * diluir el error.
+     *
+     * <p>Por eso escribir el costo a mano vale como decir «lo anterior estaba
+     * mal»: el promedio se reinicia en ese valor y las compras siguientes
+     * vuelven a promediar con normalidad desde ahí. Lo ya vendido no se toca —
+     * su costo quedó guardado en los lotes que consumió cada salida.
+     *
+     * @return el promedio que había antes, para poder dejar rastro
+     */
+    public BigDecimal overrideCost(BigDecimal nuevoCosto) {
+        BigDecimal anterior = this.averageCost;
+        this.purchaseCost = nuevoCosto;
+        this.averageCost = nuevoCosto;
+        return anterior;
     }
 
     public void deactivate() {

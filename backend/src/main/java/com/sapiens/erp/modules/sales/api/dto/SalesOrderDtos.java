@@ -198,7 +198,14 @@ public final class SalesOrderDtos {
                                         /** FRESH o FROZEN; null en lo que no aplica. */
                                         String conservation,
                                         /** Lo que la ficha del producto cuenta de él. */
-                                        String description) {}
+                                        String description,
+                                        /** Precio de oferta; null si no está en oferta. Es el que se cobra. */
+                                        BigDecimal offerPrice,
+                                        /** Categoría del catálogo, para los círculos y las secciones. */
+                                        UUID categoryId,
+                                        String categoryName,
+                                        /** Todas las fotos en orden de galería; la primera es la de la tarjeta. */
+                                        List<String> images) {}
 
     /** {@code storefront} lleva los textos editables de la página pública. */
     public record PublicCatalogResponse(String label, List<PublicProductResponse> products,

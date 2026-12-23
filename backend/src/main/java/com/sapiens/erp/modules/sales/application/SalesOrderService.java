@@ -65,7 +65,7 @@ public class SalesOrderService {
                 SalesChannel.ADMIN, currentPrincipal(), null, req.notes(),
                 req.deliveryMethod(), req.deliveryAddress());
         order.setShippingCost(normalizeShipping(req.shippingCost()));
-        addValidatedLines(order, req.lines(), true);
+        addValidatedLines(order, req.lines(), true, false);
         SalesOrder saved = orderRepository.save(order);
         recordMilestone(saved, null);
         return OrderResponse.from(saved);
@@ -81,7 +81,8 @@ public class SalesOrderService {
                 SalesChannel.PUBLIC, null, link, req.notes(),
                 req.deliveryMethod(), req.deliveryAddress());
         // El descuento NO se acepta por este canal: lo pacta quien vende, no quien compra.
-        addValidatedLines(order, req.lines(), false);
+        // Lo que sí aplica es el precio de oferta, que es el que la página le mostró.
+        addValidatedLines(order, req.lines(), false, true);
         // Con este token el cliente vuelve a su pedido desde el teléfono sin
         // tener cuenta. Solo lo recibe quien acaba de hacerlo.
         order.assignTrackingToken();
@@ -177,8 +178,11 @@ public class SalesOrderService {
     /**
      * @param allowDiscount solo el canal administrativo puede pactar descuento;
      *                      por el enlace público se ignora lo que venga.
+     * @param applyOffer    el enlace público cobra el precio de oferta, porque es
+     *                      el que mostró su página; los demás canales, el de lista.
      */
-    private void addValidatedLines(SalesOrder order, List<LineRequest> lines, boolean allowDiscount) {
+    private void addValidatedLines(SalesOrder order, List<LineRequest> lines,
+                                   boolean allowDiscount, boolean applyOffer) {
         if (lines == null || lines.isEmpty()) {
             throw new IllegalArgumentException("El pedido debe contener al menos una línea de producto");
         }
@@ -191,7 +195,10 @@ public class SalesOrderService {
                     .orElseThrow(() -> new IllegalArgumentException(
                             "El producto no existe en el catálogo activo: " + line.productId()));
             BigDecimal discount = allowDiscount ? normalizeDiscount(line.discountPct()) : BigDecimal.ZERO;
-            SalesOrderLine nueva = SalesOrderLine.create(product, line.quantity(), discount);
+            BigDecimal oferta = applyOffer ? product.activeOfferPrice() : null;
+            SalesOrderLine nueva = oferta != null
+                    ? SalesOrderLine.createAtPrice(product, line.quantity(), oferta)
+                    : SalesOrderLine.create(product, line.quantity(), discount);
             nueva.setNotes(normalizeLineNotes(line.notes()));
             order.addLine(nueva);
         }
