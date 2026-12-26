@@ -6,6 +6,25 @@
 
 ---
 
+## [2026-12-26] decision | La existencia puede quedar negativa al cargar una venta pasada
+
+- Emitir una factura con `allowNegativeStock` ya no exige que alcance la
+  existencia: consume los lotes que haya y deja el resto en negativo, con una
+  advertencia en el registro. Sin la bandera no cambia nada y se sigue
+  respondiendo `422`.
+- Sale de cargar cuatro facturas del 24 y el 26 de diciembre: tres líneas
+  pedían más de lo anotado (1,19 kg de calamar pota, 0,08 de hueso, 0,01 de
+  dorado) y el pescado se había entregado dos días antes. Rechazarlas dejaba
+  dos datos falsos en vez de uno — un inventario que dice tener lo que ya no
+  está, y unas ventas que no registran lo que sí pasó.
+- Reutiliza `consumeAllowingNegative`, que es lo que las transformaciones ya
+  hacían desde antes por el mismo motivo.
+- La excepción queda escrita en INV-003 y razonada en
+  [[decisions/adr-006-negative-stock-for-past-sales]].
+- Una existencia negativa es una orden de conteo, no un estado estable.
+
+---
+
 ## [2026-12-23] feat | Reportes tiene «Márgenes por producto»
 
 - Pestaña nueva en Reportes que lista **todos** los productos del catálogo con

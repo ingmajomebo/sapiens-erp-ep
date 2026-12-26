@@ -163,10 +163,31 @@ public class InventoryService {
     /** Igual, dejando dicho qué documento lo originó (venta, devolución a proveedor). */
     @Transactional
     public MovementResponse registerExit(ExitRequest req, MovementSourceType origen, UUID documentoId) {
+        return registerExit(req, origen, documentoId, false);
+    }
+
+    /**
+     * Igual, pudiendo registrar una salida mayor que la existencia.
+     *
+     * <p>Solo para capturar una venta que ya ocurrió. El invariante «stock no
+     * negativo» protege la operación del día: en el mostrador, un faltante es
+     * un error que hay que resolver antes de cobrar. Pero cuando la factura se
+     * carga días después, la mercancía ya salió; rechazar el registro no la
+     * devuelve, solo deja la venta sin registrar y el inventario mintiendo por
+     * partida doble.
+     *
+     * <p>La existencia negativa que queda es la señal de que hace falta un
+     * conteo, y por eso se registra como advertencia en vez de esconderse.
+     */
+    @Transactional
+    public MovementResponse registerExit(ExitRequest req, MovementSourceType origen, UUID documentoId,
+                                         boolean allowNegativeStock) {
         Product product = requireProduct(req.productId());
         Warehouse fromLocation = resolveFromLocation(req.fromLocationId());
 
-        List<LotConsumption> consumptions = fromLocation != null
+        List<LotConsumption> consumptions = allowNegativeStock
+                ? consumeAllowingNegative(product, req.quantity(), "Salida de " + product.getName())
+                : fromLocation != null
                 ? consumeFIFOAtLocation(product, req.quantity(), fromLocation)
                 : consumeFIFO(product, req.quantity());
 
@@ -344,9 +365,22 @@ public class InventoryService {
     @Transactional
     public List<LotConsumption> consumeForTransformation(Product product, BigDecimal required,
                                                           Warehouse location) {
-        List<Lot> lots = location != null
-                ? lotRepository.findAvailableByProductFIFO(product.getId())
-                : lotRepository.findAvailableByProductFIFO(product.getId());
+        return consumeAllowingNegative(product, required, "Transformación");
+    }
+
+    /**
+     * Consume lotes FIFO hasta donde alcancen, sin exigir que alcancen.
+     *
+     * <p>Lo comparten la transformación y la carga de ventas ya ocurridas: en
+     * los dos casos el pescado ya se movió y lo único que falta es anotarlo.
+     *
+     * @return los lotes efectivamente consumidos, que pueden sumar MENOS que
+     *         la cantidad pedida cuando no había suficiente.
+     */
+    @Transactional
+    public List<LotConsumption> consumeAllowingNegative(Product product, BigDecimal required,
+                                                         String contexto) {
+        List<Lot> lots = lotRepository.findAvailableByProductFIFO(product.getId());
 
         List<LotConsumption> consumptions = new ArrayList<>();
         BigDecimal remaining = required;
@@ -361,8 +395,8 @@ public class InventoryService {
         }
 
         if (remaining.compareTo(BigDecimal.ZERO) > 0) {
-            log.warn("Transformación consume {} de {} pero solo había {} en lotes: la existencia quedará negativa",
-                    required, product.getName(), required.subtract(remaining));
+            log.warn("{} consume {} de {} pero solo había {} en lotes: la existencia queda negativa",
+                    contexto, required, product.getName(), required.subtract(remaining));
         }
         return consumptions;
     }

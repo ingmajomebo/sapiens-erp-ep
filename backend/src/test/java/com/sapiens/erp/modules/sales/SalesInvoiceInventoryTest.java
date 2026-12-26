@@ -84,12 +84,40 @@ class SalesInvoiceInventoryTest {
 
         ArgumentCaptor<ExitRequest> captor = ArgumentCaptor.forClass(ExitRequest.class);
         verify(inventoryService, times(1)).registerExit(captor.capture(),
-                eq(MovementSourceType.SALES_INVOICE), eq(inv.getId()));
+                eq(MovementSourceType.SALES_INVOICE), eq(inv.getId()), eq(false));
         ExitRequest exit = captor.getValue();
         assertThat(exit.productId()).isEqualTo(tracked.getId());
         assertThat(exit.quantity()).isEqualByComparingTo("3");
         assertThat(exit.reason()).contains("FV-000001");
         verifyNoMoreInteractions(inventoryService);
+    }
+
+    @Test
+    @DisplayName("Emitir normal exige existencia: la salida no permite dejarla negativa")
+    void emitNormalDoesNotAllowNegativeStock() {
+        UUID id = UUID.randomUUID();
+        SalesInvoice inv = draftWith(tracked);
+        when(invoiceRepository.findByIdAndDeletedAtIsNull(id)).thenReturn(Optional.of(inv));
+        when(invoiceRepository.nextInvoiceNumberValue()).thenReturn(1L);
+
+        service.emit(id, new EmitRequest(PaymentForm.CASH, 0, InvoicePaymentMethod.CASH, null));
+
+        verify(inventoryService).registerExit(any(ExitRequest.class),
+                eq(MovementSourceType.SALES_INVOICE), eq(inv.getId()), eq(false));
+    }
+
+    @Test
+    @DisplayName("Al cargar una venta ya ocurrida, la salida puede dejar la existencia negativa")
+    void emitWithFlagAllowsNegativeStock() {
+        UUID id = UUID.randomUUID();
+        SalesInvoice inv = draftWith(tracked);
+        when(invoiceRepository.findByIdAndDeletedAtIsNull(id)).thenReturn(Optional.of(inv));
+        when(invoiceRepository.nextInvoiceNumberValue()).thenReturn(1L);
+
+        service.emit(id, new EmitRequest(PaymentForm.CASH, 0, InvoicePaymentMethod.CASH, true));
+
+        verify(inventoryService).registerExit(any(ExitRequest.class),
+                eq(MovementSourceType.SALES_INVOICE), eq(inv.getId()), eq(true));
     }
 
     @Test

@@ -24,8 +24,19 @@ public final class SalesInvoiceDtos {
     public record EmitRequest(
             PaymentForm paymentForm,
             Integer creditTermDays,
-            InvoicePaymentMethod paymentMethod
-    ) {}
+            InvoicePaymentMethod paymentMethod,
+            /**
+             * Deja emitir aunque no alcance la existencia, dejándola negativa.
+             * Solo para cargar una venta que ya ocurrió: en el mostrador un
+             * faltante es un error que hay que resolver antes de cobrar.
+             */
+            Boolean allowNegativeStock
+    ) {
+        /** La forma de siempre: exige que haya existencia. */
+        public EmitRequest(PaymentForm paymentForm, Integer creditTermDays, InvoicePaymentMethod paymentMethod) {
+            this(paymentForm, creditTermDays, paymentMethod, null);
+        }
+    }
 
     /** Devolución parcial: qué productos vuelven y por qué. */
     public record CreditNoteRequest(

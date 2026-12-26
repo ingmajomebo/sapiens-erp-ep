@@ -207,8 +207,9 @@ public class SalesInvoiceService {
         SalesInvoiceStatus from = inv.getStatus();
         inv.emit(nextInvoiceNumber(), req.paymentForm(), req.creditTermDays() != null ? req.creditTermDays() : 0, req.paymentMethod());
         invoiceRepository.save(inv);
-        // Descuenta inventario en la misma transacción: si falta stock lanza 422 y todo revierte
-        decrementStockForSale(inv);
+        // Descuenta inventario en la misma transacción: si falta stock lanza 422 y todo revierte,
+        // salvo que quien emite haya pedido expresamente dejar la existencia negativa.
+        decrementStockForSale(inv, Boolean.TRUE.equals(req.allowNegativeStock()));
         recordHistory(inv, from, inv.getStatus(), null);
         // Finance abre la CxC en la misma transacción (listener síncrono)
         eventPublisher.publishEvent(new InvoiceEmittedEvent(inv.getId(), inv.getInvoiceNumber(),
@@ -434,8 +435,12 @@ public class SalesInvoiceService {
      * Egreso de inventario por la venta (una EXIT FIFO por línea con producto que
      * controla stock). Delega en InventoryService, que valida stock no negativo y
      * lanza InsufficientStockException (→ 422) si no alcanza, revirtiendo la emisión.
+     *
+     * <p>Con {@code allowNegativeStock} no valida: la venta ya ocurrió y lo
+     * único que falta es anotarla. La existencia queda negativa a propósito,
+     * como señal de que hace falta un conteo.
      */
-    private void decrementStockForSale(SalesInvoice inv) {
+    private void decrementStockForSale(SalesInvoice inv, boolean allowNegativeStock) {
         // Un pedido de Rappi o DiDi ya sacó la mercancía al aceptarlo. Si
         // además se le hace factura —para el cliente que la pide, o para
         // liquidarle a la plataforma— no se puede volver a descontar.
@@ -453,7 +458,7 @@ public class SalesInvoiceService {
             inventoryService.registerExit(new ExitRequest(
                     product.getId(), line.getQuantity(), null,
                     "Venta " + inv.getInvoiceNumber(), null, principal),
-                    MovementSourceType.SALES_INVOICE, inv.getId());
+                    MovementSourceType.SALES_INVOICE, inv.getId(), allowNegativeStock);
         }
     }
 

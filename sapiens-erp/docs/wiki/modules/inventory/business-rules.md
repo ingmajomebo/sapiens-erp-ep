@@ -51,6 +51,21 @@ if (stockActual.compareTo(cantidadSolicitada) < 0) {
 
 **Respuesta HTTP**: `422 Unprocessable Entity` con error `STOCK_INSUFICIENTE`.
 
+**Excepciones — mercancía que ya se movió**: dos operaciones consumen lo que haya
+y dejan la existencia negativa en vez de rechazar, porque el pescado ya salió y
+negarse a anotarlo no lo devuelve:
+
+| Operación | Cómo se pide | Dónde |
+|---|---|---|
+| Transformación | siempre | `InventoryService.consumeForTransformation` |
+| Cargar una venta pasada | `allowNegativeStock` al emitir la factura | `EmitRequest` |
+
+Las dos pasan por `consumeAllowingNegative`, que deja una advertencia en el
+registro con cuánto faltó. **La existencia negativa es la señal de que hace
+falta un conteo**, y por eso no se esconde. En el mostrador la bandera no se
+usa: ahí un faltante es un error que hay que resolver antes de cobrar.
+Ver [[decisions/adr-006-negative-stock-for-past-sales]].
+
 ---
 
 ## INV-004 — Estrategia FIFO para consumo de lotes

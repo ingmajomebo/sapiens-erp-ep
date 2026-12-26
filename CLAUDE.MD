@@ -37,6 +37,8 @@ ERP de gestión de inventario para una **pescadería**. Digitaliza compras, vent
 1. **El stock nunca se edita directamente.** Se calcula sumando movimientos. No existe `setStockActual()`. Ver `docs/wiki/decisions/adr-004-stock-from-movements.md`
 2. **Los movimientos de inventario son inmutables.** Solo `INSERT`, nunca `UPDATE` ni `DELETE` sobre `movimientos_inventario`.
 3. **Stock no negativo.** Antes de cualquier egreso verificar stock. Lanzar `StockInsuficienteException` → HTTP 422.
+   Dos excepciones, ambas para mercancía que **ya se movió**: las transformaciones, y emitir una factura con
+   `allowNegativeStock` al cargar una venta pasada. Las dos dejan advertencia en el registro. Nunca en el mostrador.
 4. **FIFO para lotes.** Consumir el lote con `fecha_ingreso` más antigua primero.
 5. **Merma requiere motivo.** Campo `motivo` obligatorio en `MERMA` y ajustes.
 

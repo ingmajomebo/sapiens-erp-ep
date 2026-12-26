@@ -120,6 +120,7 @@
 | [[decisions/adr-003-jwt-auth]] | JWT para autenticación | Aceptado |
 | [[decisions/adr-004-stock-from-movements]] | Stock calculado desde movimientos | Aceptado |
 | [[decisions/adr-005-soft-delete]] | Soft delete para entidades de negocio | Aceptado |
+| [[decisions/adr-006-negative-stock-for-past-sales]] | Existencia negativa al cargar una venta pasada | Aceptado |
 
 Plantilla para nuevos ADRs: [[decisions/_template]]
 
