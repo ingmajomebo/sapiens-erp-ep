@@ -6,6 +6,30 @@
 
 ---
 
+## [2026-12-26] fix | El resumen del día y la rentabilidad fechan por el documento
+
+- El **costo de ventas** se fechaba por `inventory_movements.created_at` —
+  cuándo se tecleó— mientras el ingreso iba por `sales_invoices.issued_at`.
+  Cargar una factura de días atrás dejaba el ingreso en su día y el costo en
+  el de la captura: el 24 de diciembre marcaba **100% de margen** y el 26,
+  **−398%**. Ahora el costo viaja con su factura.
+- Las **facturas anuladas** no descontaban su costo, aunque su venta sí se
+  excluía. Ahora se excluyen las dos puntas.
+- Una **anulación para refacturar no es una devolución**. El reporte restaba
+  la nota crédito de una factura que ya estaba fuera de las ventas, así que la
+  descontaba dos veces: el 26 mostró $157.020 de ventas en vez de $478.560.
+  Ahora solo cuentan las notas crédito de facturas vivas, que son las
+  devoluciones de verdad.
+- Lo mismo en **Rentabilidad por producto**, que arrastraba los tres defectos.
+- Dos pruebas nuevas lo fijan: una venta cargada dos días después lleva su
+  costo al día de la factura, y una factura anulada no deja ni venta ni costo
+  ni devolución.
+- **Sigue pendiente**: la merma y las compras se fechan por `created_at`
+  porque no tienen fecha propia de documento — `purchase_order_receipts` solo
+  guarda `created_at`. Registrar una merma de ayer la cuenta hoy.
+
+---
+
 ## [2026-12-26] decision | La existencia puede quedar negativa al cargar una venta pasada
 
 - Emitir una factura con `allowNegativeStock` ya no exige que alcance la

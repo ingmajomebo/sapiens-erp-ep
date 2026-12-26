@@ -87,28 +87,46 @@ public class ReportService {
         BigDecimal salesTotal = money(ventas[0]);
         long salesCount = ((Number) ventas[1]).longValue();
 
+        // El costo se fecha por la factura que lo originó, no por cuándo se
+        // tecleó el movimiento. Si no, cargar hoy una venta de anteayer deja
+        // el ingreso en su día y el costo en este: aquel sale con 100% de
+        // margen y este con un margen negativo que nunca ocurrió.
         BigDecimal salesCost = money(scalar("""
                 SELECT COALESCE(SUM(ml.quantity * l.purchase_price), 0)
                 FROM inventory_movements m
                   JOIN movement_lots ml ON ml.movement_id = m.id
                   JOIN lots l           ON l.id = ml.lot_id
+                  JOIN sales_invoices i ON i.id = m.source_id
                 WHERE m.source_type = 'SALES_INVOICE'
-                  AND m.created_at >= ?1 AND m.created_at < ?2
+                  AND i.deleted_at IS NULL
+                  AND i.status <> 'CANCELLED'
+                  AND i.issued_at >= ?1 AND i.issued_at < ?2
                 """, desde, hasta));
 
-        // Devoluciones de clientes: bajan la venta y devuelven su costo al inventario.
+        // Devoluciones de clientes: bajan la venta y devuelven su costo al
+        // inventario. Solo cuentan las de facturas vivas. La nota crédito de
+        // una factura anulada no es una devolución: esa factura ya quedó
+        // fuera de las ventas, y restarla además la descontaría dos veces.
         BigDecimal returnsTotal = money(scalar("""
                 SELECT COALESCE(SUM(n.total), 0)
                 FROM credit_notes n
+                  JOIN sales_invoices i ON i.id = n.invoice_id
                 WHERE n.deleted_at IS NULL
+                  AND i.deleted_at IS NULL
+                  AND i.status <> 'CANCELLED'
                   AND n.issued_at >= ?1 AND n.issued_at < ?2
                 """, desde, hasta));
 
         BigDecimal returnedCost = money(scalar("""
                 SELECT COALESCE(SUM(m.quantity * COALESCE(m.unit_cost, 0)), 0)
                 FROM inventory_movements m
+                  JOIN credit_notes n   ON n.id = m.source_id
+                  JOIN sales_invoices i ON i.id = n.invoice_id
                 WHERE m.source_type = 'CUSTOMER_RETURN'
-                  AND m.created_at >= ?1 AND m.created_at < ?2
+                  AND n.deleted_at IS NULL
+                  AND i.deleted_at IS NULL
+                  AND i.status <> 'CANCELLED'
+                  AND n.issued_at >= ?1 AND n.issued_at < ?2
                 """, desde, hasta));
 
         Object[] merma = (Object[]) scalar("""
@@ -253,24 +271,34 @@ public class ReportService {
                       AND i.issued_at >= ?1 AND i.issued_at < ?2
                     GROUP BY il.product_id
                 ),
+                -- El costo se fecha por la factura, igual que su ingreso: si no,
+                -- una venta cargada días después saldría sin costo en su día.
                 costeado AS (
                     SELECT m.product_id,
                            SUM(ml.quantity * l.purchase_price) AS costo
                     FROM inventory_movements m
                       JOIN movement_lots ml ON ml.movement_id = m.id
                       JOIN lots l           ON l.id = ml.lot_id
+                      JOIN sales_invoices i ON i.id = m.source_id
                     WHERE m.source_type = 'SALES_INVOICE'
-                      AND m.created_at >= ?1 AND m.created_at < ?2
+                      AND i.deleted_at IS NULL
+                      AND i.status <> 'CANCELLED'
+                      AND i.issued_at >= ?1 AND i.issued_at < ?2
                     GROUP BY m.product_id
                 ),
-                -- Lo devuelto por clientes no se vendió: ni su ingreso ni su costo cuentan.
+                -- Lo devuelto por clientes no se vendió: ni su ingreso ni su
+                -- costo cuentan. Solo las devoluciones de facturas vivas: la
+                -- nota de una factura anulada ya salió con su factura.
                 devuelto AS (
                     SELECT nl.product_id,
                            SUM(nl.quantity)   AS cantidad,
                            SUM(nl.line_total) AS ingreso
                     FROM credit_note_lines nl
-                      JOIN credit_notes n ON n.id = nl.credit_note_id
+                      JOIN credit_notes n   ON n.id = nl.credit_note_id
+                      JOIN sales_invoices i ON i.id = n.invoice_id
                     WHERE n.deleted_at IS NULL
+                      AND i.deleted_at IS NULL
+                      AND i.status <> 'CANCELLED'
                       AND n.issued_at >= ?1 AND n.issued_at < ?2
                     GROUP BY nl.product_id
                 ),
@@ -278,8 +306,13 @@ public class ReportService {
                     SELECT m.product_id,
                            SUM(m.quantity * COALESCE(m.unit_cost, 0)) AS costo
                     FROM inventory_movements m
+                      JOIN credit_notes n   ON n.id = m.source_id
+                      JOIN sales_invoices i ON i.id = n.invoice_id
                     WHERE m.source_type = 'CUSTOMER_RETURN'
-                      AND m.created_at >= ?1 AND m.created_at < ?2
+                      AND n.deleted_at IS NULL
+                      AND i.deleted_at IS NULL
+                      AND i.status <> 'CANCELLED'
+                      AND n.issued_at >= ?1 AND n.issued_at < ?2
                     GROUP BY m.product_id
                 )
                 SELECT p.id, p.name, p.sku, p.unit_of_measure,
