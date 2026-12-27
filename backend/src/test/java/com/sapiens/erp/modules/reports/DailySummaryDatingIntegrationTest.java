@@ -12,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -23,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -52,12 +54,23 @@ class DailySummaryDatingIntegrationTest {
 
     private RequestPostProcessor admin;
 
-    private static final LocalDate HOY = LocalDate.now();
-    private static final LocalDate ANTEAYER = HOY.minusDays(2);
+    /**
+     * El reporte agrupa por el día del negocio, no por el del reloj de la
+     * máquina. En el runner de CI, que corre en UTC, «hoy» empieza cinco
+     * horas antes que en la pescadería: tomar aquí {@code LocalDate.now()}
+     * haría fallar la prueba cada noche entre las 7 y la medianoche.
+     */
+    @Value("${app.business.zone:America/Bogota}")
+    private String businessZone;
+
+    private LocalDate hoy;
+    private LocalDate anteayer;
 
     @BeforeEach
     void setUp() {
         admin = TestSecurity.admin(permissionRepository);
+        hoy = LocalDate.now(ZoneId.of(businessZone));
+        anteayer = hoy.minusDays(2);
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
@@ -136,7 +149,7 @@ class DailySummaryDatingIntegrationTest {
         UUID factura = venderYFacturar(p, "2");   // 2 kg: vende 100.000, cuesta 60.000
         fecharFacturaAnteayer(factura);           // el movimiento se queda con fecha de hoy
 
-        JsonNode diaDeLaVenta = resumen(ANTEAYER);
+        JsonNode diaDeLaVenta = resumen(anteayer);
         assertThat(diaDeLaVenta.get("salesTotal").decimalValue()).isEqualByComparingTo("100000");
         assertThat(diaDeLaVenta.get("salesCost").decimalValue())
                 .as("el costo tiene que viajar con su factura")
@@ -144,7 +157,7 @@ class DailySummaryDatingIntegrationTest {
         assertThat(diaDeLaVenta.get("grossMargin").decimalValue()).isEqualByComparingTo("40000");
         assertThat(diaDeLaVenta.get("marginPct").decimalValue()).isEqualByComparingTo("40.00");
 
-        JsonNode diaDeLaCarga = resumen(HOY);
+        JsonNode diaDeLaCarga = resumen(hoy);
         assertThat(diaDeLaCarga.get("salesCost").decimalValue())
                 .as("el día en que se tecleó no carga con un costo sin venta")
                 .isEqualByComparingTo("0");
@@ -160,7 +173,7 @@ class DailySummaryDatingIntegrationTest {
         venderYFacturar(p, "1");                // 50.000 de venta, 30.000 de costo, hoy
 
         MvcResult res = mockMvc.perform(get("/api/v1/reports/period-summary").with(admin)
-                        .param("from", ANTEAYER.toString()).param("to", HOY.toString()))
+                        .param("from", anteayer.toString()).param("to", hoy.toString()))
                 .andExpect(status().isOk()).andReturn();
         JsonNode r = json(res);
 
@@ -174,10 +187,10 @@ class DailySummaryDatingIntegrationTest {
 
         JsonNode dias = r.get("breakdown");
         assertThat(dias).hasSize(2);   // el día sin ventas no aparece
-        assertThat(dias.get(0).get("date").asText()).isEqualTo(ANTEAYER.toString());
+        assertThat(dias.get(0).get("date").asText()).isEqualTo(anteayer.toString());
         assertThat(dias.get(0).get("netSales").decimalValue()).isEqualByComparingTo("100000");
         assertThat(dias.get(0).get("salesCost").decimalValue()).isEqualByComparingTo("60000");
-        assertThat(dias.get(1).get("date").asText()).isEqualTo(HOY.toString());
+        assertThat(dias.get(1).get("date").asText()).isEqualTo(hoy.toString());
         assertThat(dias.get(1).get("netSales").decimalValue()).isEqualByComparingTo("50000");
     }
 
@@ -188,9 +201,9 @@ class DailySummaryDatingIntegrationTest {
         entrada(p, "10", "30000");
         venderYFacturar(p, "2");
 
-        JsonNode dia = resumen(HOY);
+        JsonNode dia = resumen(hoy);
         JsonNode rango = json(mockMvc.perform(get("/api/v1/reports/period-summary").with(admin)
-                        .param("from", HOY.toString()).param("to", HOY.toString()))
+                        .param("from", hoy.toString()).param("to", hoy.toString()))
                 .andExpect(status().isOk()).andReturn());
 
         for (String campo : List.of("salesTotal", "netSales", "salesCost", "grossMargin",
@@ -213,15 +226,15 @@ class DailySummaryDatingIntegrationTest {
                         .content("{\"reason\":\"Se factura de nuevo con el producto correcto\"}"))
                 .andExpect(status().isOk());
 
-        JsonNode hoy = resumen(HOY);
-        assertThat(hoy.get("salesTotal").decimalValue()).isEqualByComparingTo("0");
-        assertThat(hoy.get("salesCost").decimalValue())
+        JsonNode r = resumen(hoy);
+        assertThat(r.get("salesTotal").decimalValue()).isEqualByComparingTo("0");
+        assertThat(r.get("salesCost").decimalValue())
                 .as("si la venta no cuenta, su costo tampoco")
                 .isEqualByComparingTo("0");
-        assertThat(hoy.get("returnsTotal").decimalValue())
+        assertThat(r.get("returnsTotal").decimalValue())
                 .as("anular para refacturar no es una devolución del cliente")
                 .isEqualByComparingTo("0");
-        assertThat(hoy.get("netSales").decimalValue())
+        assertThat(r.get("netSales").decimalValue())
                 .as("restar la nota crédito de una factura ya excluida la descontaría dos veces")
                 .isEqualByComparingTo("0");
     }
