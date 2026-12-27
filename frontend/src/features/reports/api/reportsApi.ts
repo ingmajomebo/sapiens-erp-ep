@@ -26,6 +26,41 @@ export interface DailySummaryDto {
   netResult: number
 }
 
+/** Cómo fue un día dentro del rango pedido. */
+export interface DayPointDto {
+  date: string
+  netSales: number
+  salesCost: number
+  grossMargin: number
+  marginPct: number
+  salesCount: number
+}
+
+export interface PeriodSummaryDto {
+  from: string
+  to: string
+  days: number
+  salesTotal: number
+  salesCount: number
+  returnsTotal: number
+  netSales: number
+  salesCost: number
+  grossMargin: number
+  marginPct: number
+  averageTicket: number
+  /** Venta neta dividida entre los días del rango. */
+  dailyAverage: number
+  collected: number
+  supplierPayments: number
+  expensesTotal: number
+  expensesByCategory: RubroDto[]
+  purchasesReceived: number
+  wasteCost: number
+  wasteQuantity: number
+  netResult: number
+  breakdown: DayPointDto[]
+}
+
 export interface ValuationLineDto {
   productId: string
   productName: string
@@ -105,6 +140,9 @@ export interface LowStockLineDto {
 export const reportsApi = {
   dailySummary: async (date?: string) =>
     (await client.get<DailySummaryDto>('/reports/daily-summary', { params: { date } })).data,
+
+  periodSummary: async (from?: string, to?: string) =>
+    (await client.get<PeriodSummaryDto>('/reports/period-summary', { params: { from, to } })).data,
 
   inventoryValuation: async () =>
     (await client.get<InventoryValuationDto>('/reports/inventory-valuation')).data,

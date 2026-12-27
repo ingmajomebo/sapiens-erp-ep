@@ -43,6 +43,49 @@ public final class ReportDtos {
             BigDecimal netResult
     ) {}
 
+    /** Un punto de la evolución: cómo fue un día dentro del rango pedido. */
+    public record DayPoint(
+            LocalDate date,
+            BigDecimal netSales,
+            BigDecimal salesCost,
+            BigDecimal grossMargin,
+            BigDecimal marginPct,
+            long salesCount
+    ) {}
+
+    /**
+     * Lo mismo que {@link DailySummary} pero de un rango de días, con el
+     * desglose diario para ver la evolución.
+     *
+     * <p>Un día suelto no dice si el negocio va bien: el martes se vende poco
+     * y el sábado mucho. Es el rango el que se compara con el anterior.
+     */
+    public record PeriodSummary(
+            LocalDate from,
+            LocalDate to,
+            int days,
+            BigDecimal salesTotal,
+            long salesCount,
+            BigDecimal returnsTotal,
+            BigDecimal netSales,
+            BigDecimal salesCost,
+            BigDecimal grossMargin,
+            BigDecimal marginPct,
+            BigDecimal averageTicket,
+            /** Venta neta dividida entre los días del rango. */
+            BigDecimal dailyAverage,
+            BigDecimal collected,
+            BigDecimal supplierPayments,
+            BigDecimal expensesTotal,
+            List<Rubro> expensesByCategory,
+            BigDecimal purchasesReceived,
+            BigDecimal wasteCost,
+            BigDecimal wasteQuantity,
+            BigDecimal netResult,
+            /** El día a día, para la gráfica y para ver el mejor y el peor. */
+            List<DayPoint> breakdown
+    ) {}
+
     /** Una línea de la valorización: cuánto hay y cuánto vale a costo. */
     public record ValuationLine(
             UUID productId,

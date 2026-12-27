@@ -151,6 +151,57 @@ class DailySummaryDatingIntegrationTest {
     }
 
     @Test
+    @DisplayName("el rango suma los días que abarca y los desglosa uno a uno")
+    void elRangoSumaYDesglosa() throws Exception {
+        UUID p = producto("50000");
+        entrada(p, "20", "30000");
+        UUID vieja = venderYFacturar(p, "2");   // 100.000 de venta, 60.000 de costo
+        fecharFacturaAnteayer(vieja);
+        venderYFacturar(p, "1");                // 50.000 de venta, 30.000 de costo, hoy
+
+        MvcResult res = mockMvc.perform(get("/api/v1/reports/period-summary").with(admin)
+                        .param("from", ANTEAYER.toString()).param("to", HOY.toString()))
+                .andExpect(status().isOk()).andReturn();
+        JsonNode r = json(res);
+
+        assertThat(r.get("days").asInt()).isEqualTo(3);
+        assertThat(r.get("netSales").decimalValue()).isEqualByComparingTo("150000");
+        assertThat(r.get("salesCost").decimalValue()).isEqualByComparingTo("90000");
+        assertThat(r.get("grossMargin").decimalValue()).isEqualByComparingTo("60000");
+        assertThat(r.get("dailyAverage").decimalValue())
+                .as("la venta neta repartida entre los 3 días del rango")
+                .isEqualByComparingTo("50000.00");
+
+        JsonNode dias = r.get("breakdown");
+        assertThat(dias).hasSize(2);   // el día sin ventas no aparece
+        assertThat(dias.get(0).get("date").asText()).isEqualTo(ANTEAYER.toString());
+        assertThat(dias.get(0).get("netSales").decimalValue()).isEqualByComparingTo("100000");
+        assertThat(dias.get(0).get("salesCost").decimalValue()).isEqualByComparingTo("60000");
+        assertThat(dias.get(1).get("date").asText()).isEqualTo(HOY.toString());
+        assertThat(dias.get(1).get("netSales").decimalValue()).isEqualByComparingTo("50000");
+    }
+
+    @Test
+    @DisplayName("el resumen de un día da lo mismo que el rango de ese día contra sí mismo")
+    void elDiaEsElRangoDeUnDia() throws Exception {
+        UUID p = producto("50000");
+        entrada(p, "10", "30000");
+        venderYFacturar(p, "2");
+
+        JsonNode dia = resumen(HOY);
+        JsonNode rango = json(mockMvc.perform(get("/api/v1/reports/period-summary").with(admin)
+                        .param("from", HOY.toString()).param("to", HOY.toString()))
+                .andExpect(status().isOk()).andReturn());
+
+        for (String campo : List.of("salesTotal", "netSales", "salesCost", "grossMargin",
+                                    "marginPct", "averageTicket", "netResult")) {
+            assertThat(rango.get(campo).decimalValue())
+                    .as("el campo %s no puede discrepar entre las dos vistas", campo)
+                    .isEqualByComparingTo(dia.get(campo).decimalValue());
+        }
+    }
+
+    @Test
     @DisplayName("una factura anulada no deja ni su venta ni su costo en el día")
     void laFacturaAnuladaNoDejaRastroEnElDia() throws Exception {
         UUID p = producto("50000");

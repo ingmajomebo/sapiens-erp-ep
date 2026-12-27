@@ -27,6 +27,18 @@ public class ReportController {
         return reportService.dailySummary(date != null ? date : LocalDate.now());
     }
 
+    /** Lo mismo de un rango de días, con el día a día para ver la evolución. */
+    @GetMapping("/period-summary")
+    @PreAuthorize("hasAuthority('REPORTS_VIEW')")
+    public PeriodSummary periodSummary(
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        LocalDate hasta = to != null ? to : LocalDate.now();
+        return reportService.periodSummary(from != null ? from : hasta, hasta);
+    }
+
     /** Cuánto vale el inventario a costo, producto por producto. */
     @GetMapping("/inventory-valuation")
     @PreAuthorize("hasAuthority('REPORTS_VIEW')")

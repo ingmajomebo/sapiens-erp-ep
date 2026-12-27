@@ -6,6 +6,28 @@
 
 ---
 
+## [2026-12-26] feat | «Cómo nos fue» acepta un rango de fechas
+
+- La pestaña del resumen era de **un solo día**. Ahora toma un rango, con
+  atajos de Hoy, Ayer, 7 días y Este mes, más dos campos de fecha libres.
+- Un día suelto no dice si el negocio va bien: el martes se vende poco y el
+  sábado mucho. El rango es lo que se puede comparar.
+- Endpoint nuevo `GET /api/v1/reports/period-summary?from=&to=`, permiso
+  `REPORTS_VIEW`. Devuelve los mismos totales que el resumen del día más
+  `dailyAverage` y `breakdown`, el día a día para la tabla.
+- `dailySummary(date)` pasa a **delegar** en `periodSummary(date, date)`: una
+  sola cuenta, para que las dos vistas no puedan discrepar. Una prueba lo
+  fija campo por campo.
+- El desglose diario sale de **una consulta** por concepto, no de un resumen
+  completo por día: un mes serían 31 resúmenes de diez consultas cada uno.
+- La zona horaria del agrupamiento sale de `app.business.zone`, no escrita a
+  mano en el SQL.
+- De paso, el error de `react-hooks/purity` que arrastraba «Rentabilidad»
+  desde el commit 2dfccb7: la fecha inicial se calculaba en el cuerpo del
+  componente en vez de dentro del inicializador de `useState`.
+
+---
+
 ## [2026-12-26] fix | El resumen del día y la rentabilidad fechan por el documento
 
 - El **costo de ventas** se fechaba por `inventory_movements.created_at` —

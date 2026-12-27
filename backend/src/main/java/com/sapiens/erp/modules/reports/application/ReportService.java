@@ -12,9 +12,13 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -75,7 +79,25 @@ public class ReportService {
 
     @Transactional(readOnly = true)
     public DailySummary dailySummary(LocalDate date) {
-        Instant desde = startOf(date), hasta = endOf(date);
+        PeriodSummary p = periodSummary(date, date);
+        return new DailySummary(date,
+                p.salesTotal(), p.salesCount(), p.returnsTotal(), p.netSales(), p.salesCost(),
+                p.grossMargin(), p.marginPct(), p.averageTicket(),
+                p.collected(), p.supplierPayments(), p.expensesTotal(), p.expensesByCategory(),
+                p.purchasesReceived(), p.wasteCost(), p.wasteQuantity(), p.netResult());
+    }
+
+    /**
+     * Lo mismo, de un rango de días, con el desglose diario.
+     *
+     * <p>Un día suelto no dice si el negocio va bien: el martes se vende poco
+     * y el sábado mucho. El resumen del día es este mismo con {@code from} y
+     * {@code to} iguales, para no tener dos cuentas que puedan discrepar.
+     */
+    @Transactional(readOnly = true)
+    public PeriodSummary periodSummary(LocalDate from, LocalDate to) {
+        if (to.isBefore(from)) { LocalDate x = from; from = to; to = x; }
+        Instant desde = startOf(from), hasta = endOf(to);
 
         Object[] ventas = (Object[]) scalar("""
                 SELECT COALESCE(SUM(i.total), 0), COUNT(*)
@@ -149,24 +171,24 @@ public class ReportService {
         BigDecimal cobrado = money(scalar("""
                 SELECT COALESCE(SUM(p.amount), 0)
                 FROM sales_invoice_payments p
-                WHERE p.deleted_at IS NULL AND p.paid_on = ?1
-                """, date));
+                WHERE p.deleted_at IS NULL AND p.paid_on BETWEEN ?1 AND ?2
+                """, from, to));
 
         BigDecimal pagosProveedor = money(scalar("""
                 SELECT COALESCE(SUM(sp.amount), 0)
                 FROM supplier_payments sp
-                WHERE sp.payment_date = ?1
-                """, date));
+                WHERE sp.payment_date BETWEEN ?1 AND ?2
+                """, from, to));
 
         List<Rubro> gastos = new ArrayList<>();
         BigDecimal gastoTotal = BigDecimal.ZERO;
         for (Object[] r : rows("""
                 SELECT e.category, COALESCE(SUM(e.amount), 0)
                 FROM expenses e
-                WHERE e.deleted_at IS NULL AND e.expense_date = ?1
+                WHERE e.deleted_at IS NULL AND e.expense_date BETWEEN ?1 AND ?2
                 GROUP BY e.category
                 ORDER BY 2 DESC
-                """, date)) {
+                """, from, to)) {
             BigDecimal monto = money(r[1]);
             gastos.add(new Rubro((String) r[0], monto));
             gastoTotal = gastoTotal.add(monto);
@@ -180,14 +202,84 @@ public class ReportService {
         BigDecimal ticket = salesCount == 0 ? BigDecimal.ZERO
                 : salesTotal.divide(BigDecimal.valueOf(salesCount), 2, RoundingMode.HALF_UP);
 
-        return new DailySummary(
-                date,
+        long dias = ChronoUnit.DAYS.between(from, to) + 1;
+        BigDecimal promedioDiario = netSales.divide(BigDecimal.valueOf(dias), 2, RoundingMode.HALF_UP);
+
+        return new PeriodSummary(
+                from, to, (int) dias,
                 salesTotal, salesCount, returnsTotal, netSales, netCost, margen,
-                pct(margen, netSales), ticket,
+                pct(margen, netSales), ticket, promedioDiario,
                 cobrado, pagosProveedor, gastoTotal, gastos,
                 compras, money(merma[0]), money(merma[1]),
-                margen.subtract(gastoTotal)
+                margen.subtract(gastoTotal),
+                desglosePorDia(desde, hasta)
         );
+    }
+
+    /**
+     * Venta y costo de cada día del rango, para la gráfica.
+     *
+     * <p>Una sola consulta en vez de una por día: un mes son 31 resúmenes
+     * completos, con sus diez consultas cada uno.
+     */
+    private List<DayPoint> desglosePorDia(Instant desde, Instant hasta) {
+        Map<LocalDate, BigDecimal[]> porDia = new LinkedHashMap<>();
+        Map<LocalDate, Long> conteo = new HashMap<>();
+
+        for (Object[] r : rows("""
+                SELECT (i.issued_at AT TIME ZONE ?3)::date AS dia,
+                       COALESCE(SUM(i.total), 0), COUNT(*)
+                FROM sales_invoices i
+                WHERE i.deleted_at IS NULL AND i.status <> 'CANCELLED'
+                  AND i.issued_at >= ?1 AND i.issued_at < ?2
+                GROUP BY 1 ORDER BY 1
+                """, desde, hasta, businessZone)) {
+            LocalDate dia = ((java.sql.Date) r[0]).toLocalDate();
+            porDia.computeIfAbsent(dia, k -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO})[0] = money(r[1]);
+            conteo.put(dia, ((Number) r[2]).longValue());
+        }
+
+        for (Object[] r : rows("""
+                SELECT (i.issued_at AT TIME ZONE ?3)::date AS dia,
+                       COALESCE(SUM(ml.quantity * l.purchase_price), 0)
+                FROM inventory_movements m
+                  JOIN movement_lots ml ON ml.movement_id = m.id
+                  JOIN lots l           ON l.id = ml.lot_id
+                  JOIN sales_invoices i ON i.id = m.source_id
+                WHERE m.source_type = 'SALES_INVOICE'
+                  AND i.deleted_at IS NULL AND i.status <> 'CANCELLED'
+                  AND i.issued_at >= ?1 AND i.issued_at < ?2
+                GROUP BY 1 ORDER BY 1
+                """, desde, hasta, businessZone)) {
+            LocalDate dia = ((java.sql.Date) r[0]).toLocalDate();
+            porDia.computeIfAbsent(dia, k -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO})[1] = money(r[1]);
+        }
+
+        // Las devoluciones del día bajan su venta, igual que en el total.
+        for (Object[] r : rows("""
+                SELECT (n.issued_at AT TIME ZONE ?3)::date AS dia,
+                       COALESCE(SUM(n.total), 0)
+                FROM credit_notes n
+                  JOIN sales_invoices i ON i.id = n.invoice_id
+                WHERE n.deleted_at IS NULL AND i.deleted_at IS NULL
+                  AND i.status <> 'CANCELLED'
+                  AND n.issued_at >= ?1 AND n.issued_at < ?2
+                GROUP BY 1
+                """, desde, hasta, businessZone)) {
+            LocalDate dia = ((java.sql.Date) r[0]).toLocalDate();
+            BigDecimal[] v = porDia.computeIfAbsent(dia, k -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
+            v[0] = v[0].subtract(money(r[1]));
+        }
+
+        return porDia.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(e -> {
+                    BigDecimal venta = e.getValue()[0], costo = e.getValue()[1];
+                    BigDecimal m = venta.subtract(costo);
+                    return new DayPoint(e.getKey(), venta, costo, m, pct(m, venta),
+                            conteo.getOrDefault(e.getKey(), 0L));
+                })
+                .toList();
     }
 
     // ── Valorización del inventario ───────────────────────────────────────────

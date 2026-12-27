@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
-  reportsApi, type DailySummaryDto, type InventoryValuationDto,
+  reportsApi, type PeriodSummaryDto, type InventoryValuationDto,
   type ProductProfitabilityDto, type LowStockLineDto,
   type ProductMarginLineDto,
 } from './api/reportsApi'
@@ -38,7 +38,7 @@ function colorDeResultado(valor: number) {
 }
 
 const PESTANAS = [
-  { id: 'dia',   label: 'Resumen del día' },
+  { id: 'dia',   label: 'Cómo nos fue' },
   { id: 'valor', label: 'Valor del inventario' },
   { id: 'rent',  label: 'Rentabilidad' },
   { id: 'marg',  label: 'Márgenes por producto' },
@@ -55,31 +55,80 @@ const vacio: React.CSSProperties = {
   padding: '32px 20px', textAlign: 'center', color: 'var(--muted)', fontSize: 13.5,
 }
 
-// ── Resumen del día ──────────────────────────────────────────────────────────
+// ── Cómo nos fue: un día o un rango ──────────────────────────────────────────
+
+/** Atajos de rango. Un día suelto no dice si el negocio va bien. */
+const RANGOS = [
+  { id: 'hoy',    label: 'Hoy' },
+  { id: 'ayer',   label: 'Ayer' },
+  { id: 'sem',    label: '7 días' },
+  { id: 'mes',    label: 'Este mes' },
+] as const
+type RangoId = typeof RANGOS[number]['id'] | 'libre'
+
+function rangoDe(id: RangoId, desde: string, hasta: string): [string, string] {
+  const hoy = new Date()
+  const iso = (d: Date) => fechaLocalISO(d)
+  const menos = (n: number) => { const d = new Date(hoy); d.setDate(d.getDate() - n); return d }
+  switch (id) {
+    case 'hoy':  return [iso(hoy), iso(hoy)]
+    case 'ayer': return [iso(menos(1)), iso(menos(1))]
+    case 'sem':  return [iso(menos(6)), iso(hoy)]
+    case 'mes':  return [iso(new Date(hoy.getFullYear(), hoy.getMonth(), 1)), iso(hoy)]
+    default:     return [desde, hasta]
+  }
+}
 
 function ResumenDelDia() {
-  const [fecha, setFecha] = useState(() => fechaLocalISO())
+  const [rango, setRango] = useState<RangoId>('hoy')
+  const [desde, setDesde] = useState(() => fechaLocalISO())
+  const [hasta, setHasta] = useState(() => fechaLocalISO())
+  const [from, to] = rangoDe(rango, desde, hasta)
+
   const { data, isLoading } = useQuery({
-    queryKey: ['reports', 'daily-summary', fecha],
-    queryFn: () => reportsApi.dailySummary(fecha),
+    queryKey: ['reports', 'period-summary', from, to],
+    queryFn: () => reportsApi.periodSummary(from, to),
   })
 
-  const d: DailySummaryDto | undefined = data
+  const d: PeriodSummaryDto | undefined = data
+  const esUnDia = from === to
+  const hoy = fechaLocalISO()
+
+  const elegirLibre = (nuevoDesde: string, nuevoHasta: string) => {
+    setDesde(nuevoDesde); setHasta(nuevoHasta); setRango('libre')
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <Card>
         <CardHeader
           title="Cómo nos fue"
+          subtitle={esUnDia ? undefined : `${d?.days ?? 0} días · ${from} a ${to}`}
           action={
-            <input
-              type="date"
-              value={fecha}
-              max={fechaLocalISO()}
-              onChange={e => setFecha(e.target.value)}
-              style={inputFecha}
-              aria-label="Día del resumen"
-            />
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+              {RANGOS.map(r => (
+                <GhostBtn
+                  key={r.id}
+                  onClick={() => setRango(r.id)}
+                  style={rango === r.id
+                    ? { background: 'var(--accent-weak)', color: 'var(--accent-text)', borderColor: 'var(--accent-line)' }
+                    : undefined}
+                >
+                  {r.label}
+                </GhostBtn>
+              ))}
+              <input
+                type="date" value={from} max={to}
+                onChange={e => elegirLibre(e.target.value, to)}
+                style={inputFecha} aria-label="Desde"
+              />
+              <span style={{ color: 'var(--muted)', fontSize: 13 }}>a</span>
+              <input
+                type="date" value={to} min={from} max={hoy}
+                onChange={e => elegirLibre(from, e.target.value)}
+                style={inputFecha} aria-label="Hasta"
+              />
+            </div>
           }
         />
         {isLoading && <div style={vacio}>Calculando…</div>}
@@ -110,11 +159,18 @@ function ResumenDelDia() {
                 sub="venta neta menos su costo"
               />
               <KpiCard
-                label="Resultado del día"
+                label={esUnDia ? 'Resultado del día' : 'Resultado del periodo'}
                 value={formatCOP(d.netResult)}
                 color={colorDeResultado(d.netResult)}
                 sub="margen bruto menos gastos"
               />
+              {!esUnDia && (
+                <KpiCard
+                  label="Promedio diario"
+                  value={formatCOP(d.dailyAverage)}
+                  sub={`venta neta repartida en ${d.days} días`}
+                />
+              )}
             </div>
           </div>
         )}
@@ -130,7 +186,7 @@ function ResumenDelDia() {
             <div style={{ padding: '0 20px 18px' }}>
               <Fila label="Cobrado a clientes" valor={d.collected} />
               <Fila label="Pagado a proveedores" valor={-d.supplierPayments} />
-              <Fila label="Gastos del día" valor={-d.expensesTotal} />
+              <Fila label={esUnDia ? 'Gastos del día' : 'Gastos del periodo'} valor={-d.expensesTotal} />
               <Fila label="Ticket promedio" valor={d.averageTicket} neutro />
             </div>
           </Card>
@@ -150,6 +206,44 @@ function ResumenDelDia() {
         </div>
       )}
 
+      {d && !esUnDia && (
+        <Card>
+          <CardHeader title="Día a día" subtitle="solo aparecen los días con ventas" />
+          {d.breakdown.length === 0
+            ? <EmptyState title="Sin ventas en el periodo" hint="Prueba con otro rango de fechas." />
+            : (
+              <table className="erp-table" style={tableStyle}>
+                <thead>
+                  <tr>
+                    <th style={thStyle}>Día</th>
+                    <th style={{ ...thStyle, textAlign: 'right' }}>Facturas</th>
+                    <th style={{ ...thStyle, textAlign: 'right' }}>Venta neta</th>
+                    <th style={{ ...thStyle, textAlign: 'right' }}>Costo</th>
+                    <th style={{ ...thStyle, textAlign: 'right' }}>Margen</th>
+                    <th style={{ ...thStyle, textAlign: 'right' }}>%</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.breakdown.map(p => (
+                    <tr key={p.date}>
+                      <td style={tdStyle}>{p.date}</td>
+                      <td className="num" style={{ ...tdStyle, textAlign: 'right' }}>{p.salesCount}</td>
+                      <td className="num" style={{ ...tdStyle, textAlign: 'right' }}>{formatCOP(p.netSales)}</td>
+                      <td className="num" style={{ ...tdStyle, textAlign: 'right' }}>{formatCOP(p.salesCost)}</td>
+                      <td className="num" style={{
+                        ...tdStyle, textAlign: 'right', color: colorDeResultado(p.grossMargin),
+                      }}>
+                        {formatCOP(p.grossMargin)}
+                      </td>
+                      <td className="num" style={{ ...tdStyle, textAlign: 'right' }}>{p.marginPct}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+        </Card>
+      )}
+
       {d && d.expensesByCategory.length > 0 && (
         <Card>
           <CardHeader title="Gastos por categoría" />
@@ -164,7 +258,7 @@ function ResumenDelDia() {
               {d.expensesByCategory.map(r => (
                 <tr key={r.label}>
                   <td style={tdStyle}>{GASTO_LABEL[r.label] ?? r.label}</td>
-                  <td style={{ ...tdStyle, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                  <td className="num" style={{ ...tdStyle, textAlign: 'right' }}>
                     {formatCOP(r.amount)}
                   </td>
                 </tr>
@@ -265,8 +359,9 @@ function ValorDelInventario() {
 
 function Rentabilidad() {
   const hoy = fechaLocalISO()
-  const haceUnMes = new Date(Date.now() - 29 * 86400000)
-  const [desde, setDesde] = useState(() => fechaLocalISO(haceUnMes))
+  // La fecha se calcula dentro del inicializador: en el cuerpo del componente
+  // se recalcularía en cada render, y eso es justo lo que useState evita.
+  const [desde, setDesde] = useState(() => fechaLocalISO(new Date(Date.now() - 29 * 86400000)))
   const [hasta, setHasta] = useState(hoy)
 
   const { data, isLoading } = useQuery({
